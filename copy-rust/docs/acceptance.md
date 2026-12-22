@@ -35,7 +35,7 @@ These are registered independently, not hidden:
 
 ## Repository state
 
-* Commits: `ca1ef59`, `70b58d2`, `c53b72e`, plus phase-2 commits (see `STATE.md`)
+* Commits: `ca1ef59`, `70b58d2`, `c53b72e`, `46ffca2` (phase 2)
 * Branch: `wkj-001-20261222-init`
 * Pushed to: `gitea` (fork), never upstream
 * `copy-rust/` is self-contained; the original C# tree is unmodified.

@@ -36,7 +36,7 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 | Differential comparison report | done: zero differences on Enron/Euses/Contributions, R1C1 samples, conversion samples |
 | Standalone copy build verification | done offline from a clean copy; 102 tests pass |
 | Linux x86_64 build/test/package | done via Docker `rust:1.98-slim`, `--platform linux/amd64`; ELF verified |
-| Git commit/push | phase-2 commit pending at this line; see section 7 |
+| Git commit/push | phase-2 commit `46ffca2`; pushed to `gitea/wkj-001-20261222-init` |
 
 ## 3. Verified facts so far
 
@@ -136,6 +136,16 @@ When resuming:
 
 1. `cd copy-rust && cargo test --quiet`
 2. `git status --short` and verify original C# tree is untouched.
-3. Check `STATE.md` for pending items.
-4. Read `docs/diff-report.md` (if present) for unresolved differences.
-5. Continue from the highest-priority unchecked item in section 4.
+3. `cargo fmt --check` and `tools/quality.sh`.
+4. Check `STATE.md` for pending items.
+5. Read `docs/diff-report.md` for preserved differential evidence and
+   `docs/quality-review.md` for residual risks.
+6. Continue from the highest-priority unchecked item in section 4.
+
+## 8. Version-control baseline
+
+* Phase-2 commit: `46ffca2`.
+* Previous phase commits: `ca1ef59`, `70b58d2`, `c53b72e`, `eba75de`.
+* Branch: `wkj-001-20261222-init`.
+* Fork remote: `gitea` (authorized); upstream is never pushed.
+* Tag: `phase2-quality-baseline`.
