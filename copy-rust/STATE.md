@@ -30,7 +30,7 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 | C# reference adapter | built and runnable (development only) |
 | Differential comparison report | done: zero differences on Enron/Euses/Contributions, R1C1 samples, conversion samples |
 | Standalone copy build verification | done offline from a clean copy; 76 tests pass |
-| Git commit/push | pending |
+| Git commit/push | done: `ca1ef59` + `70b58d2`, pushed to `gitea/wkj-001-20261222-init` |
 
 ## 3. Verified facts so far
 
@@ -62,11 +62,7 @@ Priority order for the next session:
 
 1. **Differential comparison (P0)**: DONE — 0 differences for Enron 946,320 formulas (tokens + normalized AST), Euses 89,295, contributions, R1C1 samples, and conversion samples (see docs/diff-report.md).
 2. **Standalone copy verification (P0)**: DONE — clean copy builds offline and all 77 tests pass (see docs/build-verification.md).
-3. **Git hygiene and commit (P0)**:
-   * `git status` / diff review: ensure no original C# files changed.
-   * Commit `copy-rust/` only (plus root README-WAKE if appropriate; do not
-     modify original project).
-   * Push to the fork remote only when credentials/policy allow; verify.
+3. **Git hygiene and commit (P0)**: DONE — commits `ca1ef59` and `70b58d2`; only `copy-rust/` changed; pushed to `gitea/wkj-001-20261222-init`.
 4. **Post-comparison fixes (P1)**: address any real semantic differences found;
    do not relax assertions.
 5. **Final completeness audit (P1)**: re-check upstream API/test mapping,

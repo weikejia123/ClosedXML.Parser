@@ -47,10 +47,17 @@
     contract, known issues, build, performance, diff report, inventory, test
     report, STATE, AGENTS.
 
+## Final persistence (same day)
+
+* Commits: `ca1ef59` (complete Rust port) then `70b58d2` (API spec + symbol
+  name parity).
+* Both pushed to `gitea` branch `wkj-001-20261222-init`; working tree clean.
+* Final clean standalone copy (`/tmp/closedxml-parser-standalone`) built offline
+  and passed all 77 tests; CLI smoke tests passed.
+
 ## Pending / next session
 
-* Commit `copy-rust/` and verify git diff does not include original C# files.
-* Push to the Fork remote only if credentials/policy permit; never upstream.
 * Re-run final full audit against `docs/mapping.md` and `docs/test-mapping.md`.
 * If upstream is updated, refresh `data/upstream/`, rerun generators and
   differential comparison.
+* Keep `STATE.md` and this log updated after every change.
