@@ -1,0 +1,11 @@
+r1c1
+R[2]C[1]
+RC
+R1C2:R3C4
+C[-2]:C[1]
+R[-2]:R[6]
+Sheet4!R[2]C
+SUM(R1C1)
+R2:R4
+C2:C4
+'Sheet name'!R[2]C

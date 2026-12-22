@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>ClosedXmlParserReference</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <!-- Development-only adapter. It compiles the upstream C# sources from the
+       Fork repository. The final Rust product does not depend on this. -->
+  <ItemGroup>
+    <Compile Include="../../../src/ClosedXML.Parser/**/*.cs" Exclude="../../../src/ClosedXML.Parser/obj/**;../../../src/ClosedXML.Parser/bin/**" />
+    <Compile Include="../../../src/ClosedXML.Parser.Ast/*.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+
+</Project>

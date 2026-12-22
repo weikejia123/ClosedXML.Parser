@@ -1,0 +1,7 @@
+/target/
+/tools/csharp-reference/bin/
+/tools/csharp-reference/obj/
+__pycache__/
+*.pyc
+*.tmp
+/closedxml-parser-standalone/

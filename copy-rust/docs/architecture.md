@@ -1,0 +1,112 @@
+# Rust architecture
+
+## Overview
+
+The port keeps the upstream two-stage design:
+
+```
+formula text
+   │
+   ▼
+Rolex DFA lexer (A1 / R1C1 table)
+   │  Vec<Token> (symbol id, byte start, byte length)
+   ▼
+recursive-descent parser
+   │  AstFactory calls
+   ▼
+typed AST (AstNode) or transformed formula text (TransformedSymbol)
+```
+
+The final library has no .NET, ANTLR, JSON, or benchmarking dependencies.
+
+## Modules
+
+| Module | Upstream counterpart | Purpose |
+| --- | --- | --- |
+| `dfa` | `Rolex/DfaEntry.cs`, `DfaTransitionEntry.cs`, `Rolex*.Dfa.cs` | Flat DFA tables and transition lookup |
+| `lexer` | `Rolex/RolexLexer.cs` | Tokenization, EOF/error handling |
+| `token` | `Token.cs`, ANTLR token ids | Symbol ids, token struct, symbol names |
+| `token_parser` | `TokenParser.cs`, `ReferenceParser.cs` | Sheet prefixes, table references, A1/R1C1 payload parsing, public reference parser |
+| `parser` | `FormulaParser.cs` | Grammar, precedence, ref backtracking, argument lists, constants |
+| `factory` | `IAstFactory.cs`, `AstFactory.cs` | Generic factory trait and typed AST factory |
+| `ast` | `ClosedXML.Parser.Ast/*` | AST nodes, display strings, structural equality |
+| `reference` | `RowCol.cs`, `ReferenceArea.cs`, `StructuredReferenceArea.cs`, `ReferenceAxisType.cs`, `ReferenceStyle.cs` | Coordinates and display/conversion |
+| `name_utils` | `NameUtils.cs` | Excel sheet-name quotation masks and validation |
+| `visitor` | `CopyVisitor.cs`, `RefModVisitor.cs`, `TransformedSymbol.cs`, `ModContext.cs` | Formula rebuilding and reference modification hooks |
+| `converter` | `FormulaConverter.cs` | A1 <-> R1C1 and generic modification |
+| `json` | `ClosedXML.Parser.Function/AstNodeConverter.cs` (contract equivalent) | Self-contained JSON encoder/decoder and AST JSON |
+| `pratt` | `Pratt/*` | Upstream alternative Pratt parser and lexer, retained for test parity |
+| `bin/closedxml-formula` | `ClosedXML.Parser.Function`, upstream visualizer API | Standalone CLI |
+
+## Generic factory
+
+The upstream generic type parameters
+
+```csharp
+FormulaParser<TScalarValue, TNode, TContext>
+IAstFactory<TScalarValue, TNode, TContext>
+```
+
+become a Rust trait with associated types:
+
+```rust
+pub trait AstFactory {
+    type Scalar;
+    type Node;
+    type Context;
+    ...
+}
+```
+
+The parser is generic over `F: AstFactory`, so the same recursive descent code
+can produce:
+
+* `ScalarValue` + `AstNode` (`AstFactoryImpl`),
+* `TransformedSymbol` for `CopyVisitor` / `RefModVisitor`.
+
+## AST
+
+`AstNode` stores a semantic `NodeKind` plus a `SymbolRange`. Ranges are
+diagnostic metadata; `PartialEq` compares `NodeKind` only, matching the upstream
+AST records which do not store ranges.
+
+`Nested` is intentionally omitted from the typed AST, like upstream `F.Nested`.
+Parenthesised reference expressions still affect precedence and the converted
+text because the factory receives the relevant ranges.
+
+## Visitors
+
+`RefModVisitor` is a generic hook-based factory, not an inheritance hierarchy:
+
+```rust
+pub trait RefModHooks {
+    fn modify_sheet(...) -> Option<String>;
+    fn modify_table(...) -> Option<String>;
+    fn modify_function(...) -> String;
+    fn modify_ref(...) -> Option<ReferenceArea>;
+    fn modify_cell_function(...) -> Option<RowCol>;
+}
+```
+
+`None` maps to the upstream `null`, which becomes `#REF!` (or `!#REF!` for bang
+references). `FormulaConverter` implements these hooks for A1/R1C1 conversion.
+
+## Safety and resource limits
+
+* `ParseOptions.max_depth` defaults to 128 internal recursion entries.
+* `ParseOptions.max_input_len` is optional and defaults to unlimited.
+* `AstNode::drop` releases child nodes iteratively to avoid stack overflow on
+  large left-associative chains.
+* The lexer returns an error token plus EOF semantics exactly like upstream;
+  parser errors are `ParseError` with position where available.
+
+## Differences from upstream internals
+
+* Source positions are UTF-8 byte offsets instead of UTF-16 code-unit indexes.
+  This is a Rust representation choice; semantic slicing is preserved.
+* Lone surrogate handling is unreachable because Rust `str` is valid UTF-8.
+* `AstNode` is a typed enum/struct with a stable JSON contract, not a C#
+  record hierarchy.
+* `ReferenceArea` / `RowCol` constructors return `Result` where upstream throws.
+* `should_quote("")` returns `true` instead of throwing `ArgumentException`; the
+  parser never passes an empty name.

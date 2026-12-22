@@ -1,0 +1,34 @@
+[package]
+name = "closedxml-parser"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+authors = ["ClosedXML.Parser Rust port contributors"]
+description = "A high-performance Excel formula lexer/parser, ported from ClosedXML.Parser"
+license = "MIT"
+repository = "https://github.com/ClosedXML/ClosedXML.Parser"
+readme = "README.md"
+keywords = ["excel", "formula", "parser", "lexer", "ast"]
+categories = ["parsing"]
+
+[lib]
+name = "closedxml_parser"
+path = "src/lib.rs"
+
+[[bin]]
+name = "closedxml-formula"
+path = "src/bin/closedxml-formula.rs"
+
+[[bench]]
+name = "parse"
+harness = false
+
+[[bench]]
+name = "memory"
+harness = false
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

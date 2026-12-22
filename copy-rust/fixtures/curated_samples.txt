@@ -1,0 +1,58 @@
+TRUE
+FALSE
+1.5e2
+25.0e-2
+"Tom ""Ben"""
+#DIV/0!
+#N/A
+{1,2,3}
+{1,2;3,4}
+FUN()
+FUN(,)
+FUN(TRUE,,1.0)
+FUN(1,(A1,two),3)
+SUM(A1:B2)
+SIN(5)
+SIN(  5  )
+Sheet!Func(5)
+[2]!Func(5)
+B$3(5)
+IF(TRUE)
+SomeName
+Sheet!SomeName
+[2]!SomeName
+[14]Sheet!SomeName
+Sheet1:Sheet3!A1
+JAN:DEC!B2
+A1:B2
+A5:B6C7:D8
+(A1) A1:B2
+(A1),A2
+!#REF!
+#REF!A1
+#REF!$B$7
+#REF!A1:B5
+Sheet!#REF!
+[2]First:Second!B3:D5
+[2]First!B3:D5
+Sheet5!#REF!
+[]
+[Column]
+[#Headers]
+[[#Data],[Column]]
+SomeTable[Column]
+[4]!SomeTable[Column]
+Table1[[#Headers],[#Data],[Column]]
+@A1:A2:A3
+A5:Name#
+1234%%
+++1
+1+2*3+4/5*6^7-8
+A1 A2,A3 A4
+'Sheet name'!$D6
+'Johnny''s:Denny''s'!$D6
+[74]Sheet1:Sheet7!$D6
+'[6]Johnny''s:Danny''s'!$D6
+LOG10(LOG10)
+"😀"
+'😀 Sheet'!A1

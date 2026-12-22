@@ -1,0 +1,30 @@
+closedxml-parser (Rust port)
+============================
+
+This project is a Rust port of ClosedXML.Parser:
+  https://github.com/ClosedXML/ClosedXML.Parser
+  Baseline commit: fa7daca41c21e6f7916c8b345f25f37b85fa73c7
+
+Upstream copyright:
+  Copyright (c) 2023, Jan Havlíček
+
+The upstream project and this port are distributed under the MIT License.
+The original MIT license text is reproduced in LICENSE.
+
+The following upstream assets are copied into data/upstream/ for provenance and
+generation (MIT licensed, same upstream copyright):
+
+  * src/ClosedXML.Parser/Rolex/RolexA1Dfa.cs
+  * src/ClosedXML.Parser/Rolex/RolexR1C1Dfa.cs
+  * src/ClosedXML.Parser/Rolex/LexerA1.rl
+  * src/ClosedXML.Parser/Rolex/LexerR1C1.rl
+  * src/ClosedXML.Parser/NameUtils.cs
+  * src/ClosedXML.ANTLR/FormulaLexer.g4
+  * src/ClosedXML.ANTLR/FormulaParser.g4
+  * src/ClosedXML.ANTLR/FormulaLexer.tokens
+  * ident-sheet-first.txt
+  * ident-sheet-next.txt
+
+Generated Rust data in src/dfa/ and src/name_quotes.rs is derived from those
+assets by tools/build_generated.py.  The upstream C# project is not modified by
+this port; it remains the read-only reference implementation.

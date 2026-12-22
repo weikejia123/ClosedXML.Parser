@@ -1,0 +1,948 @@
+{
+  "file_count": 117,
+  "by_category": {
+    "antlr": 3,
+    "parser": 22,
+    "pratt": 15,
+    "rolex": 6,
+    "ast": 26,
+    "azure-function": 2,
+    "tests": 43
+  },
+  "bytes_by_category": {
+    "antlr": 114258,
+    "parser": 225048,
+    "pratt": 44185,
+    "rolex": 836212,
+    "ast": 17369,
+    "azure-function": 3060,
+    "tests": 135749
+  },
+  "files": [
+    {
+      "path": "src/ClosedXML.ANTLR/FormulaLexer.cs",
+      "category": "antlr",
+      "bytes": 31397,
+      "types": []
+    },
+    {
+      "path": "src/ClosedXML.ANTLR/FormulaParser.cs",
+      "category": "antlr",
+      "bytes": 81563,
+      "types": []
+    },
+    {
+      "path": "src/ClosedXML.ANTLR/Program.cs",
+      "category": "antlr",
+      "bytes": 1298,
+      "types": []
+    },
+    {
+      "path": "src/ClosedXML.Parser/BinaryOperation.cs",
+      "category": "parser",
+      "bytes": 1141,
+      "types": [
+        "BinaryOperation"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/CopyVisitor.cs",
+      "category": "parser",
+      "bytes": 18232,
+      "types": [
+        "CopyVisitor"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/FormulaConverter.cs",
+      "category": "parser",
+      "bytes": 4826,
+      "types": [
+        "FormulaConverter"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/FormulaParser.cs",
+      "category": "parser",
+      "bytes": 42525,
+      "types": [
+        "FormulaParser"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/IAstFactory.cs",
+      "category": "parser",
+      "bytes": 22114,
+      "types": [
+        "IAstFactory"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ModContext.cs",
+      "category": "parser",
+      "bytes": 1629,
+      "types": [
+        "ModContext"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/NameUtils.cs",
+      "category": "parser",
+      "bytes": 53713,
+      "types": [
+        "NameUtils"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ParsingException.cs",
+      "category": "parser",
+      "bytes": 1500,
+      "types": [
+        "ParsingException"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/BindingPower.cs",
+      "category": "pratt",
+      "bytes": 535,
+      "types": [
+        "BindingPower"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/CompatUtils.cs",
+      "category": "pratt",
+      "bytes": 639,
+      "types": [
+        "CompatUtils"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/IParselet.cs",
+      "category": "pratt",
+      "bytes": 169,
+      "types": [
+        "IParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/IPrefixParselet.cs",
+      "category": "pratt",
+      "bytes": 136,
+      "types": [
+        "IPrefixParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Lexer.cs",
+      "category": "pratt",
+      "bytes": 12117,
+      "types": [
+        "Lexer"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Node.cs",
+      "category": "pratt",
+      "bytes": 1124,
+      "types": [
+        "Node"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parselets/BinaryOpParselet.cs",
+      "category": "pratt",
+      "bytes": 972,
+      "types": [
+        "BinaryOpParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parselets/GroupParselet.cs",
+      "category": "pratt",
+      "bytes": 516,
+      "types": [
+        "GroupParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parselets/IdentParselet.cs",
+      "category": "pratt",
+      "bytes": 5893,
+      "types": [
+        "IdentParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parselets/NumberParselet.cs",
+      "category": "pratt",
+      "bytes": 1201,
+      "types": [
+        "NumberParselet"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parselets/ParserExtensions.cs",
+      "category": "pratt",
+      "bytes": 9532,
+      "types": [
+        "ParserExtensions"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Parser.cs",
+      "category": "pratt",
+      "bytes": 2256,
+      "types": [
+        "Parser"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/ParserFactory.cs",
+      "category": "pratt",
+      "bytes": 1506,
+      "types": [
+        "ParserFactory"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/Token.cs",
+      "category": "pratt",
+      "bytes": 412,
+      "types": [
+        "Token"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Pratt/TokenType.cs",
+      "category": "pratt",
+      "bytes": 7177,
+      "types": [
+        "TokenType"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/RefModVisitor.cs",
+      "category": "parser",
+      "bytes": 14355,
+      "types": [
+        "RefModVisitor"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ReferenceArea.cs",
+      "category": "parser",
+      "bytes": 5781,
+      "types": [
+        "struct"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ReferenceAxisType.cs",
+      "category": "parser",
+      "bytes": 1006,
+      "types": [
+        "ReferenceAxisType"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ReferenceParser.cs",
+      "category": "parser",
+      "bytes": 9582,
+      "types": [
+        "ReferenceParser"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/ReferenceStyle.cs",
+      "category": "parser",
+      "bytes": 656,
+      "types": [
+        "ReferenceStyle"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/DfaEntry.cs",
+      "category": "rolex",
+      "bytes": 301,
+      "types": [
+        "DfaEntry"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/DfaTransitionEntry.cs",
+      "category": "rolex",
+      "bytes": 284,
+      "types": [
+        "DfaTransitionEntry"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/RolexA1Dfa.cs",
+      "category": "rolex",
+      "bytes": 417260,
+      "types": [
+        "RolexA1Dfa"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/RolexLexer.cs",
+      "category": "rolex",
+      "bytes": 4762,
+      "types": [
+        "RolexLexer"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/RolexR1C1Dfa.cs",
+      "category": "rolex",
+      "bytes": 413017,
+      "types": [
+        "RolexR1C1Dfa"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Rolex/TableTokenizer.cs",
+      "category": "rolex",
+      "bytes": 588,
+      "types": [
+        "TableTokenizer"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/RowCol.cs",
+      "category": "parser",
+      "bytes": 14939,
+      "types": [
+        "RowCol"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/StringBuilderExtensions.cs",
+      "category": "parser",
+      "bytes": 5444,
+      "types": [
+        "StringBuilderExtensions"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/StructuredReferenceArea.cs",
+      "category": "parser",
+      "bytes": 1614,
+      "types": [
+        "StructuredReferenceArea"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/SymbolRange.cs",
+      "category": "parser",
+      "bytes": 1224,
+      "types": [
+        "SymbolRange"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Token.cs",
+      "category": "parser",
+      "bytes": 4035,
+      "types": [
+        "Token"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/TokenParser.cs",
+      "category": "parser",
+      "bytes": 17086,
+      "types": [
+        "TokenParser"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/TransformedSymbol.cs",
+      "category": "parser",
+      "bytes": 3039,
+      "types": [
+        "TransformedSymbol"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/UnaryOperation.cs",
+      "category": "parser",
+      "bytes": 554,
+      "types": [
+        "UnaryOperation"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser/Usings.cs",
+      "category": "parser",
+      "bytes": 53,
+      "types": []
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ArrayNode.cs",
+      "category": "ast",
+      "bytes": 1295,
+      "types": [
+        "ArrayNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/AstFactory.cs",
+      "category": "ast",
+      "bytes": 5936,
+      "types": [
+        "Ctx",
+        "F"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/AstNode.cs",
+      "category": "ast",
+      "bytes": 586,
+      "types": []
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/BangNameNode.cs",
+      "category": "ast",
+      "bytes": 187,
+      "types": [
+        "BangNameNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/BangReferenceNode.cs",
+      "category": "ast",
+      "bytes": 234,
+      "types": [
+        "BangReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/BinaryNode.cs",
+      "category": "ast",
+      "bytes": 1115,
+      "types": [
+        "BinaryNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/CellFunctionNode.cs",
+      "category": "ast",
+      "bytes": 189,
+      "types": [
+        "CellFunctionNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalFunctionNode.cs",
+      "category": "ast",
+      "bytes": 253,
+      "types": [
+        "ExternalFunctionNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalNameNode.cs",
+      "category": "ast",
+      "bytes": 227,
+      "types": [
+        "ExternalNameNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalReference3DNode.cs",
+      "category": "ast",
+      "bytes": 336,
+      "types": [
+        "ExternalReference3DNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalSheetNameNode.cs",
+      "category": "ast",
+      "bytes": 253,
+      "types": [
+        "ExternalSheetNameNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalSheetReferenceNode.cs",
+      "category": "ast",
+      "bytes": 299,
+      "types": [
+        "ExternalSheetReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ExternalStructureReferenceNode.cs",
+      "category": "ast",
+      "bytes": 983,
+      "types": [
+        "ExternalStructureReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/FunctionNode.cs",
+      "category": "ast",
+      "bytes": 305,
+      "types": [
+        "FunctionNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/NameNode.cs",
+      "category": "ast",
+      "bytes": 177,
+      "types": [
+        "NameNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/Reference3DNode.cs",
+      "category": "ast",
+      "bytes": 292,
+      "types": [
+        "Reference3DNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ReferenceAreaExtensions.cs",
+      "category": "ast",
+      "bytes": 418,
+      "types": [
+        "ReferenceAreaExtensions"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ReferenceExtensions.cs",
+      "category": "ast",
+      "bytes": 398,
+      "types": [
+        "ReferenceExtensions"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ReferenceNode.cs",
+      "category": "ast",
+      "bytes": 223,
+      "types": [
+        "ReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ScalarValue.cs",
+      "category": "ast",
+      "bytes": 391,
+      "types": [
+        "struct"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/SheetNameNode.cs",
+      "category": "ast",
+      "bytes": 309,
+      "types": [
+        "SheetNameNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/SheetReferenceNode.cs",
+      "category": "ast",
+      "bytes": 255,
+      "types": [
+        "SheetReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/StructureReferenceNode.cs",
+      "category": "ast",
+      "bytes": 800,
+      "types": [
+        "StructureReferenceNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/StructuredReferenceAreaExtensions.cs",
+      "category": "ast",
+      "bytes": 850,
+      "types": [
+        "StructuredReferenceAreaExtensions"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/UnaryNode.cs",
+      "category": "ast",
+      "bytes": 662,
+      "types": [
+        "UnaryNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Ast/ValueNode.cs",
+      "category": "ast",
+      "bytes": 396,
+      "types": [
+        "ValueNode"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Function/AstNodeConverter.cs",
+      "category": "azure-function",
+      "bytes": 1193,
+      "types": [
+        "AstNodeConverter"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Function/ParseFormula.cs",
+      "category": "azure-function",
+      "bytes": 1867,
+      "types": [
+        "ParseFormula"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/AntlrCompatibilityTests.cs",
+      "category": "tests",
+      "bytes": 770,
+      "types": [
+        "AntlrCompatibilityTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/AssertFormula.cs",
+      "category": "tests",
+      "bytes": 4080,
+      "types": [
+        "AssertFormula"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/AstFactoryTests.cs",
+      "category": "tests",
+      "bytes": 23622,
+      "types": [
+        "AstFactoryTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/ConstantParsingTests.cs",
+      "category": "tests",
+      "bytes": 459,
+      "types": [
+        "ConstantParsingTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/DataSetHelper.cs",
+      "category": "tests",
+      "bytes": 708,
+      "types": [
+        "DataSets"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/DataSetTests.cs",
+      "category": "tests",
+      "bytes": 2354,
+      "types": [
+        "DataSetTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/FormulaConverterToA1Tests.cs",
+      "category": "tests",
+      "bytes": 1881,
+      "types": [
+        "FormulaConverterToA1Tests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/FormulaConverterToR1C1Tests.cs",
+      "category": "tests",
+      "bytes": 9150,
+      "types": [
+        "FormulaConverterToR1C1Tests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/FunctionTests.cs",
+      "category": "tests",
+      "bytes": 268,
+      "types": [
+        "FunctionTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/A1CellTokenTests.cs",
+      "category": "tests",
+      "bytes": 1160,
+      "types": [
+        "A1CellTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/A1SpanReferenceTokenTests.cs",
+      "category": "tests",
+      "bytes": 2160,
+      "types": [
+        "A1SpanReferenceTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/CellFunctionListTokenTests.cs",
+      "category": "tests",
+      "bytes": 927,
+      "types": [
+        "CellFunctionListTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/IntraTableReferenceTokenTests.cs",
+      "category": "tests",
+      "bytes": 5014,
+      "types": [
+        "IntraTableReferenceTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/LexerTests.cs",
+      "category": "tests",
+      "bytes": 9726,
+      "types": [
+        "LexerTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/ParseletIdentTests.cs",
+      "category": "tests",
+      "bytes": 3653,
+      "types": [
+        "ParseletIdentTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/PrattParserPrecedenceTests.cs",
+      "category": "tests",
+      "bytes": 2479,
+      "types": [
+        "PrattParserPrecedenceTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/R1C1ReferenceTokenTests.cs",
+      "category": "tests",
+      "bytes": 4873,
+      "types": [
+        "R1C1ReferenceTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/ScalarValueTests.cs",
+      "category": "tests",
+      "bytes": 1961,
+      "types": [
+        "ScalarValueTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/SheetRangePrefixTokenTests.cs",
+      "category": "tests",
+      "bytes": 1739,
+      "types": [
+        "SheetRangePrefixTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Lexers/SingleSheetPrefixTokenTests.cs",
+      "category": "tests",
+      "bytes": 1034,
+      "types": [
+        "SingleSheetPrefixTokenTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/NameUtilsTests.cs",
+      "category": "tests",
+      "bytes": 3318,
+      "types": [
+        "NameUtilsTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/RefModVisitorTests.cs",
+      "category": "tests",
+      "bytes": 5045,
+      "types": [
+        "RefModVisitorTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/ReferenceAreaTests.cs",
+      "category": "tests",
+      "bytes": 6237,
+      "types": [
+        "ReferenceAreaTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/ReferenceParserTests.cs",
+      "category": "tests",
+      "bytes": 8310,
+      "types": [
+        "ReferenceParserTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/ReferenceTests.cs",
+      "category": "tests",
+      "bytes": 1900,
+      "types": [
+        "ReferenceTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/RolexLexerR1C1.cs",
+      "category": "tests",
+      "bytes": 2100,
+      "types": [
+        "RolexLexerR1C1"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/RowColTests.cs",
+      "category": "tests",
+      "bytes": 1349,
+      "types": [
+        "RowColTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/ArgumentListRuleTests.cs",
+      "category": "tests",
+      "bytes": 4802,
+      "types": [
+        "ArgumentListRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/CellReferenceRuleTests.cs",
+      "category": "tests",
+      "bytes": 3073,
+      "types": [
+        "CellReferenceRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/ConstantRuleTests.cs",
+      "category": "tests",
+      "bytes": 3149,
+      "types": [
+        "ConstantRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/FormulaRuleTests.cs",
+      "category": "tests",
+      "bytes": 316,
+      "types": [
+        "FormulaRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/FunctionCallRuleTests.cs",
+      "category": "tests",
+      "bytes": 1437,
+      "types": [
+        "FunctionCallRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/NameReferenceRuleTests.cs",
+      "category": "tests",
+      "bytes": 900,
+      "types": [
+        "NameReferenceRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/PercentExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 603,
+      "types": [
+        "PercentExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/PrefixAtomExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 676,
+      "types": [
+        "PrefixAtomExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefAtomExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 3156,
+      "types": [
+        "RefAtomExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 2585,
+      "types": [
+        "RefExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefFunctionCallRuleTests.cs",
+      "category": "tests",
+      "bytes": 634,
+      "types": [
+        "RefFunctionCallRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefImplicitExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 611,
+      "types": [
+        "RefImplicitExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefIntersectionExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 2083,
+      "types": [
+        "RefIntersectionExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/RefRangeExpressionRuleTests.cs",
+      "category": "tests",
+      "bytes": 3540,
+      "types": [
+        "RefRangeExpressionRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Rules/StructureReferenceRuleTests.cs",
+      "category": "tests",
+      "bytes": 1834,
+      "types": [
+        "StructureReferenceRuleTests"
+      ]
+    },
+    {
+      "path": "src/ClosedXML.Parser.Tests/Usings.cs",
+      "category": "tests",
+      "bytes": 73,
+      "types": []
+    }
+  ]
+}

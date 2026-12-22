@@ -1,0 +1,23 @@
+{
+  "a1_dfa": {
+    "states": 364,
+    "transitions": 1273,
+    "ranges": 6782,
+    "accept_non_minus1": 167
+  },
+  "r1c1_dfa": {
+    "states": 465,
+    "transitions": 1417,
+    "ranges": 6328,
+    "accept_non_minus1": 183
+  },
+  "quote_first_set_bits": 10813,
+  "quote_next_set_bits": 4122,
+  "source_sha256": {
+    "RolexA1Dfa.cs": "5423f5c13712c97887c64c6786f623a52ab3e6d561aa603048e8488efc76c18d",
+    "RolexR1C1Dfa.cs": "c9caabcc207383235114878aef6a2600c274e409b6646541e2b512454b3325dd",
+    "ident-sheet-first.txt": "714853bcf7a2484434923dd30c0e408aa659d133747e399ea1f012003a4907cd",
+    "ident-sheet-next.txt": "9cf2dbedf5b0357b27565b3349375e1c6254f0792eefab211a9886ef95534a43",
+    "NameUtils.cs": "e568e10e5ce1a7c83ec2c1deb2406c042a41e3c24988c3230b2570e90db32d18"
+  }
+}
