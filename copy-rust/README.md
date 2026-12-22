@@ -76,7 +76,8 @@ The binary is `target/release/closedxml-formula`; it runs without Rust or
 * `pratt` — the upstream Pratt parser and lexer, preserved as an alternative parser
 * `json::{ast_to_json, ast_to_json_pretty, parse_json, encode_json}`
 
-The AST JSON contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.md).
+The public API specification is in [`docs/api.md`](docs/api.md). The AST JSON
+contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.md).
 
 ## Design notes
 

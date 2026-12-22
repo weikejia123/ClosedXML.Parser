@@ -1,0 +1,140 @@
+# Public API specification
+
+## Parsing
+
+```rust
+pub fn parse_a1<F: AstFactory>(
+    formula: &str,
+    context: &F::Context,
+    factory: &F,
+    options: ParseOptions,
+) -> Result<F::Node, ParseError>;
+
+pub fn parse_r1c1<F: AstFactory>(...);
+
+pub fn parse_a1_default(formula: &str) -> Result<AstNode, ParseError>;
+pub fn parse_r1c1_default(formula: &str) -> Result<AstNode, ParseError>;
+```
+
+`ParseOptions`:
+
+```rust
+pub struct ParseOptions {
+    pub max_depth: usize,          // default 128 internal recursion entries
+    pub max_input_len: Option<usize>, // default None (unlimited)
+}
+```
+
+The factory trait is the upstream `IAstFactory` equivalent:
+
+```rust
+pub trait AstFactory {
+    type Scalar;
+    type Node;
+    type Context;
+    fn logical_value(...); fn number_value(...); fn text_value(...); fn error_value(...);
+    fn array_node(...); fn blank_node(...); fn logical_node(...); fn number_node(...);
+    fn text_node(...); fn error_node(...);
+    fn reference(...); fn sheet_reference(...); fn bang_reference(...);
+    fn reference_3d(...); fn external_sheet_reference(...); fn external_reference_3d(...);
+    fn function(...); fn sheet_function(...); fn external_function(...);
+    fn cell_function(...);
+    fn structure_reference(...); fn table_structure_reference(...);
+    fn external_structure_reference(...);
+    fn name(...); fn sheet_name(...); fn bang_name(...); fn external_name(...);
+    fn external_sheet_name(...);
+    fn binary_node(...); fn unary(...); fn nested(...);
+}
+```
+
+`AstFactoryImpl` implements the typed AST (`ScalarValue`, `AstNode`, `()`).
+
+## Lexing
+
+```rust
+pub fn tokenize_a1(formula: &str) -> Vec<Token>;
+pub fn tokenize_r1c1(formula: &str) -> Vec<Token>;
+pub struct Token { pub symbol: i32, pub start: usize, pub len: usize }
+```
+
+Symbol ids match upstream ANTLR token ids; `-1` EOF, `-2` error.
+
+## References
+
+```rust
+pub struct RowCol { ... }
+RowCol::new(...) -> Result<RowCol, ReferenceError>
+RowCol::cell(...), cell_axes(...), row_endpoint(...), column_endpoint(...)
+RowCol::to_a1 / to_r1c1 / to_a1_or_error
+RowCol::display_a1 / display_r1c1 / display(style)
+
+pub struct ReferenceArea { first, second }
+ReferenceArea::new(...) -> Result<...>
+ReferenceArea::single(...)
+display_a1 / display_r1c1 / display(style)
+to_r1c1 / to_a1_or_error
+
+pub struct StructuredReferenceArea(u8)
+constants NONE/DATA/HEADERS/TOTALS/ALL/THIS_ROW
+contains / union / display_string
+```
+
+## ReferenceParser
+
+```rust
+ReferenceParser::try_parse_a1(text) -> Option<ReferenceArea>
+ReferenceParser::parse_a1(text) -> Result<ReferenceArea, ParseError>
+ReferenceParser::try_parse_sheet_a1(text) -> Option<(String, ReferenceArea)>
+ReferenceParser::try_parse_a1_unified(text) -> Option<(Option<String>, ReferenceArea)>
+ReferenceParser::try_parse_name(text) -> Option<(Option<String>, String)>
+ReferenceParser::try_parse_sheet_name(text) -> Option<(String, String)>
+```
+
+## Conversion and visitors
+
+```rust
+FormulaConverter::to_r1c1(formula, row, col) -> Result<String, ParseError>
+FormulaConverter::to_a1(formula, row, col) -> Result<String, ParseError>
+FormulaConverter::modify_a1(formula, sheet, row, col, hooks) -> Result<String, ParseError>
+FormulaConverter::modify_r1c1(formula, sheet, row, col, hooks) -> Result<String, ParseError>
+
+pub trait RefModHooks {
+    fn modify_sheet(...) -> Option<String>;
+    fn modify_table(...) -> Option<String>;
+    fn modify_function(...) -> String;
+    fn modify_ref(...) -> Option<ReferenceArea>;
+    fn modify_cell_function(...) -> Option<RowCol>;
+}
+
+RefModVisitor::new(hooks)
+RefModVisitor::take_error() -> Option<ParseError>
+```
+
+`None` means upstream `null` → `#REF!`. Empty sheet names are deferred errors
+matching upstream's `ArgumentException` failure status.
+
+## JSON
+
+```rust
+ast_to_json(node) -> JsonValue
+ast_to_json_pretty(node) -> String
+parse_json(text) -> Result<JsonValue, String>
+encode_json(value, pretty) -> String
+```
+
+Contract: `docs/ast-json-contract.md`. No AST JSON deserialization (upstream
+also does not support it).
+
+## CLI
+
+```text
+closedxml-formula parse <formula> [--mode a1|r1c1] [--json] [--pretty]
+closedxml-formula parse --formula <formula> ...
+closedxml-formula parse --file <path> [--json|--jsonl]
+closedxml-formula parse --file <path> --json-input [--json]
+closedxml-formula convert <formula> --to a1|r1c1 --row N --col N [--json]
+closedxml-formula --version
+```
+
+Structured results go to stdout; diagnostics go to stderr. In JSONL batch mode,
+a parse failure is reported as a JSON object and later formulas continue.

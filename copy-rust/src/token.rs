@@ -116,8 +116,8 @@ pub fn symbol_name(symbol: i32) -> &'static str {
         USER_DEFINED_FUNCTION_NAME => "USER_DEFINED_FUNCTION_NAME",
         NAME => "NAME",
         INTRA_TABLE_REFERENCE => "INTRA_TABLE_REFERENCE",
-        EOF_SYMBOL_ID => "EOF",
-        ERROR_SYMBOL_ID => "ERROR",
+        EOF_SYMBOL_ID => "EofSymbolId",
+        ERROR_SYMBOL_ID => "ErrorSymbolId",
         _ => "UNKNOWN",
     }
 }
