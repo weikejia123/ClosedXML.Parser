@@ -63,8 +63,8 @@ tools/verify_linux.sh   # Docker Linux x86_64 build, tests and smoke commands
 tools/package.sh        # deterministic source and Linux x86_64 runtime packages
 ```
 
-`tools/package.sh` writes `dist/closedxml-parser-0.1.0-src.tar.gz`,
-`dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz` and `dist/SHA256SUMS`.
+`tools/package.sh` writes `dist/closedxml-parser-1.0.0-src.tar.gz`,
+`dist/closedxml-parser-1.0.0-linux-x86_64.tar.gz` and `dist/SHA256SUMS`.
 `dist/` is intentionally not committed.
 
 ## New CLI resource flags

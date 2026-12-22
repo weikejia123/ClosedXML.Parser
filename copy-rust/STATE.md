@@ -75,8 +75,9 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 * Pratt parser fixed: EOF required, depth limit added, `Lexer::peek` restored
   state; retained as an independent subset cross-check, not production default.
 * CLI source moved from ignored `src/bin/` to tracked `src/cli.rs`.
-* Packages: `dist/closedxml-parser-0.1.0-src.tar.gz`,
-  `dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz`, `dist/SHA256SUMS`.
+* Release version: crate `1.0.0`; tag `v1.0.0`.
+* Packages: `dist/closedxml-parser-1.0.0-src.tar.gz`,
+  `dist/closedxml-parser-1.0.0-linux-x86_64.tar.gz`, `dist/SHA256SUMS`.
 * C# differential: token streams and normalized AST trees match for all Enron/Euses/Contributions formulas; conversion samples match.
 
 ## 4. Work plan / next steps

@@ -13,6 +13,9 @@ The original C# project is treated as a read-only reference asset.
 ## Status
 
 * Baseline upstream commit: `fa7daca41c21e6f7916c8b345f25f37b85fa73c7`
+* Rust crate release: `1.0.0`; release tag: `v1.0.0` (the upstream C# release
+  tag `1.0.0` is a separate tag and is not reused)
+  Release notes: [`docs/release-1.0.0.md`](docs/release-1.0.0.md)
 * Rust library, CLI, DFA tables, AST model, visitors and converters: implemented
 * Upstream tests: migrated or equivalent coverage documented in
   [`docs/test-mapping.md`](docs/test-mapping.md)

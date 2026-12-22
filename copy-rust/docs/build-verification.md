@@ -38,7 +38,7 @@ cargo test --offline
   * converter tests: 8
   (The exact per-file output is in the run log; totals are 102.)
 * CLI smoke test: `SUM` (display of the function node).
-* `--version`: `closedxml-formula 0.1.0`.
+* `--version`: `closedxml-formula 1.0.0`.
 
 No parent-directory files were needed. The fixture tests use
 `CARGO_MANIFEST_DIR`, so they remain valid in the copied directory.
@@ -49,9 +49,14 @@ No parent-directory files were needed. The fixture tests use
 * Linux x86_64 was verified with Docker `rust:1.98-slim` and
   `--platform linux/amd64`; the packaged binary is an ELF x86-64 PIE and was
   executed successfully in the container.
-* Source package: `dist/closedxml-parser-0.1.0-src.tar.gz`; runtime package:
-  `dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz`; both have SHA-256 sums in
+* Source package: `dist/closedxml-parser-1.0.0-src.tar.gz`; runtime package:
+  `dist/closedxml-parser-1.0.0-linux-x86_64.tar.gz`; both have SHA-256 sums in
   `dist/SHA256SUMS`.
+* Current SHA-256:
+  `7a84eb0c60e46fed0d17ca7febb68a98198aa9fa46a288078af0cba43f7d4721`
+  (source) and
+  `60527c935c1dd58e74ab473324c3c40f96fe2b9471c29c62985515f0109024ac`
+  (Linux runtime).
 * `tools/csharp-reference/` needs the upstream Fork sources and .NET, but it is
   not part of `cargo build`/`cargo test` and is not needed by the final product.
 * `data/upstream/` is provenance/generation input; the Rust build does not read

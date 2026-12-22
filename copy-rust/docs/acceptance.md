@@ -35,7 +35,9 @@ These are registered independently, not hidden:
 
 ## Repository state
 
-* Commits: `ca1ef59`, `70b58d2`, `c53b72e`, `46ffca2` (phase 2)
+* Commits: `ca1ef59`, `70b58d2`, `c53b72e`, `46ffca2` (phase 2), plus 1.0.0
+  release commit (see `STATE.md`)
 * Branch: `wkj-001-20261222-init`
+* Release tag: `v1.0.0` (Rust port; upstream C# tag `1.0.0` is separate)
 * Pushed to: `gitea` (fork), never upstream
 * `copy-rust/` is self-contained; the original C# tree is unmodified.
