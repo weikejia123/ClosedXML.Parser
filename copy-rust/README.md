@@ -19,7 +19,8 @@ The original C# project is treated as a read-only reference asset.
 * Enron/Euses/Contributions formula datasets: regression-tested
 * All crate tests and the benchmark pass on Linux/macOS with Rust 1.70+
 
-See [`STATE.md`](STATE.md) for the current state and remaining work.
+See [`STATE.md`](STATE.md) for the current state and remaining work, and
+[`docs/acceptance.md`](docs/acceptance.md) for the final acceptance checklist.
 
 ## Quick start
 
