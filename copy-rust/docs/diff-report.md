@@ -27,6 +27,8 @@ docker run --rm -v <repo>:/work -w <repo>/copy-rust/tools/csharp-reference \
 
 python3 tools/reference_compare.py fixtures/formulas/enron-formulas.txt --tokens --parse
 python3 tools/reference_compare.py fixtures/formulas/euses-formulas.txt --tokens --parse
+python3 tools/reference_compare.py fixtures/formulas/enron-formulas.txt --semantic
+python3 tools/reference_compare.py fixtures/formulas/euses-formulas.txt --semantic
 python3 tools/reference_compare.py fixtures/formulas/contributions-formulas.txt --tokens --parse --convert
 python3 tools/reference_compare.py fixtures/r1c1_samples.txt --tokens --parse --mode r1c1
 python3 tools/reference_compare.py fixtures/formulas/euses-formulas.txt --convert
