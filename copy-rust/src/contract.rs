@@ -314,8 +314,18 @@ fn parse_rowcol(value: &JsonValue) -> Result<RowCol, ParseError> {
 
 fn parse_area(value: &JsonValue) -> Result<ReferenceArea, ParseError> {
     let entries = expect_object(value, "area")?;
+    let area_style = match required_str(entries, "style")? {
+        "A1" => ReferenceStyle::A1,
+        "R1C1" => ReferenceStyle::R1C1,
+        other => return Err(json_error(format!("Unknown area style '{}'.", other))),
+    };
     let first = parse_rowcol(required(entries, "first")?)?;
     let second = parse_rowcol(required(entries, "second")?)?;
+    if first.style != area_style || second.style != area_style {
+        return Err(json_error(
+            "Area style must match the style of both endpoints.",
+        ));
+    }
     ReferenceArea::new(first, second)
         .map_err(|e| ParseError::with_code(ErrorCode::JsonError, e.message()))
 }
