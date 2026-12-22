@@ -144,7 +144,8 @@ When resuming:
 
 ## 8. Version-control baseline
 
-* Phase-2 code commit: `46ffca2`; documentation commit: `e043130`.
+* Phase-2 code commits: `46ffca2`, `45eeb36`; documentation commits:
+  `e043130`, `dbd9053`.
 * Previous phase commits: `ca1ef59`, `70b58d2`, `c53b72e`, `eba75de`.
 * Branch: `wkj-001-20261222-init`.
 * Fork remote: `gitea` (authorized); upstream is never pushed.
