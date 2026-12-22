@@ -36,7 +36,7 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 | Differential comparison report | done: zero differences on Enron/Euses/Contributions, R1C1 samples, conversion samples |
 | Standalone copy build verification | done offline from a clean copy; 102 tests pass |
 | Linux x86_64 build/test/package | done via Docker `rust:1.98-slim`, `--platform linux/amd64`; ELF verified |
-| Git commit/push | phase-2 commit `46ffca2`; pushed to `gitea/wkj-001-20261222-init` |
+| Git commit/push | 1.0.0 release commit `ac816b2`; tag `v1.0.0`; pushed to `gitea/wkj-001-20261222-init` |
 
 ## 3. Verified facts so far
 
@@ -150,4 +150,5 @@ When resuming:
 * Previous phase commits: `ca1ef59`, `70b58d2`, `c53b72e`, `eba75de`.
 * Branch: `wkj-001-20261222-init`.
 * Fork remote: `gitea` (authorized); upstream is never pushed.
-* Tag: `phase2-quality-baseline`.
+* Tags: `phase2-quality-baseline` (phase-2 baseline), `v1.0.0` (Rust 1.0.0
+  release). The upstream C# tag `1.0.0` is separate and is not reused.
