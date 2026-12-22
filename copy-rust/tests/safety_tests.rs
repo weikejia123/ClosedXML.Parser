@@ -40,6 +40,16 @@ fn excel_safe_profile_rejects_oversized_input() {
 }
 
 #[test]
+fn excel_safe_is_a_resource_policy_not_a_legality_oracle() {
+    // The parser can accept these as names/lexical forms; excel_safe must not
+    // pretend to be a complete Excel reference validator.
+    let options = ParseOptions::excel_safe();
+    assert!(parse_a1("A0", &(), &AstFactoryImpl, options).is_ok());
+    assert!(parse_a1("XFE1048577", &(), &AstFactoryImpl, options).is_ok());
+    assert_eq!(ParseOptions::resource_safe(), ParseOptions::excel_safe());
+}
+
+#[test]
 fn depth_error_has_stable_code() {
     let formula = format!("{}A1{}", "(".repeat(500), ")".repeat(500));
     let error = parse_a1_default(&formula).unwrap_err();
@@ -62,6 +72,19 @@ fn deep_ast_json_serialization_does_not_overflow() {
     // Pretty output must stay bounded: indentation has a hard cap, so this is
     // O(depth), not O(depth^2).
     assert!(pretty.len() < compact.len() * 10);
+}
+
+#[test]
+fn deep_ast_clone_and_equality_do_not_overflow() {
+    let mut formula = String::from("1");
+    for _ in 0..20_000 {
+        formula.push_str("+1");
+    }
+    let node = parse_a1_default(&formula).unwrap();
+    let cloned = node.clone();
+    assert_eq!(node, cloned);
+    assert_eq!(node.range, cloned.range);
+    assert!(node == cloned);
 }
 
 #[test]

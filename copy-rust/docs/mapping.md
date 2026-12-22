@@ -118,5 +118,12 @@ Status values: **ported/verified**, **ported/quirks preserved**, **not a runtime
 | Generic reference extraction | `src/references.rs` | reference extraction tests |
 | Stable error codes | `src/error.rs` | safety/CLI tests |
 | Resource limits | `ParseOptions` + CLI `--safe`/`--max-*` | safety tests |
+| AST clone/equality iterative | `src/ast.rs` | 20,000-node safety test |
+| AST JSON deserialization iterative | `src/contract.rs` | contract tests + deep limit test |
+| AST Document schema/validation | `src/contract.rs`, `docs/ast-document-schema.json` | contract tests |
+| Reference roles/3D/cell fields | `src/references.rs`, `src/cli.rs` | reference extraction tests |
+| CLI strict argument validation | `src/cli.rs` | CLI invalid-argument tests |
+| Generated asset reproducibility | `tools/build_generated.py --check`, `tools/check_assets.sh` | asset check run |
+| Semantic C#↔Rust differential | `tools/csharp-reference/Program.cs`, `examples/reference_dump.rs` | Enron/Euses/curated/R1C1 0-diff |
 | Linux x86_64 delivery | `tools/verify_linux.sh`, `tools/package.sh`, `dist/` artifacts | Docker build/test/run, ELF verification, SHA-256 |
 | Independent repository copy | no parent-relative build references in source | copy-to-temp build/test verified |

@@ -71,8 +71,9 @@ can produce:
 ## AST
 
 `AstNode` stores a semantic `NodeKind` plus a `SymbolRange`. Ranges are
-diagnostic metadata; `PartialEq` compares `NodeKind` only, matching the upstream
-AST records which do not store ranges.
+diagnostic metadata; `PartialEq` compares semantic fields only, matching the
+upstream AST records which do not store ranges. `Clone` and `PartialEq` are
+iterative so deep left-associative trees do not exhaust the stack.
 
 `Nested` is intentionally omitted from the typed AST, like upstream `F.Nested`.
 Parenthesised reference expressions still affect precedence and the converted
@@ -94,6 +95,8 @@ pub trait RefModHooks {
 
 `None` maps to the upstream `null`, which becomes `#REF!` (or `!#REF!` for bang
 references). `FormulaConverter` implements these hooks for A1/R1C1 conversion.
+CLI/argument validation is separate from formula grammar and rejects invalid
+options with exit status 2.
 
 ## Safety and resource limits
 
@@ -102,10 +105,13 @@ references). `FormulaConverter` implements these hooks for A1/R1C1 conversion.
 * `ParseOptions.max_tokens` and `max_array_cells` are optional limits; typed
   errors (`token_limit_exceeded`, `invalid_array`) are returned.
 * `ParseOptions::excel_safe()` provides an Excel-aligned conservative profile.
-* `AstNode::drop` releases child nodes iteratively to avoid stack overflow on
-  large left-associative chains.
+* `AstNode::drop`, `AstNode::clone`, `AstNode::PartialEq`, AST JSON conversion,
+  JSON encoding, `JsonValue` drop and `json_to_ast` are iterative.
+* `json_to_ast_with_limit` bounds AST JSON depth and returns `nesting_too_deep`.
 * AST JSON conversion, JSON encoding and `JsonValue` release are iterative;
   JSON parsing has a configurable nesting limit.
+* `document_to_ast` validates version, formula, mode and AST ranges against the
+  original formula.
 * The lexer returns an error token plus EOF semantics exactly like upstream;
   parser errors are `ParseError` with position where available.
 

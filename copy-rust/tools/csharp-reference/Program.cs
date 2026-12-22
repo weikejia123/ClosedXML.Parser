@@ -23,6 +23,11 @@ namespace JetBrains.Annotations
 
 internal static class Program
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        MaxDepth = 8192
+    };
+
     private static int Main(string[] args)
     {
         var mode = "parse";
@@ -38,6 +43,9 @@ internal static class Program
             {
                 case "--tokens":
                     mode = "tokens";
+                    break;
+                case "--semantic":
+                    mode = "semantic";
                     break;
                 case "--full":
                     compact = false;
@@ -125,6 +133,8 @@ internal static class Program
                     result["ok"] = true;
                     result["display"] = node.GetDisplayString(style);
                     result["tree"] = NodeCompact(node, style);
+                    if (mode == "semantic")
+                        result["semantic"] = NodeSemantic(node, style);
                     if (compact == false)
                         result["ast"] = NodeJson(node, style);
                 }
@@ -135,7 +145,7 @@ internal static class Program
                 }
             }
 
-            Console.WriteLine(JsonSerializer.Serialize(result));
+            Console.WriteLine(JsonSerializer.Serialize(result, JsonOptions));
         }
 
         return 0;
@@ -157,5 +167,209 @@ internal static class Program
         return children.Length == 0
             ? $"{node.GetTypeString()}[{node.GetDisplayString(style)}]"
             : $"{node.GetTypeString()}[{node.GetDisplayString(style)}]{{{string.Join(",", children)}}}";
+    }
+
+    private static object NodeSemantic(AstNode node, ReferenceStyle style)
+    {
+        var fields = new Dictionary<string, object>
+        {
+            ["type"] = RustType(node.GetTypeString()),
+            ["display"] = node.GetDisplayString(style),
+            ["children"] = node.Children.Select(c => NodeSemantic(c, style)).ToArray()
+        };
+
+        switch (node)
+        {
+            case ValueNode value:
+                fields["valueType"] = ScalarType(value.Type);
+                fields["value"] = ScalarJson(value.Type, value.Value);
+                break;
+            case ArrayNode array:
+                fields["rows"] = array.Rows;
+                fields["columns"] = array.Columns;
+                fields["elements"] = array.Elements
+                    .Select(e => new Dictionary<string, object>
+                    {
+                        ["type"] = ScalarType(e.Type),
+                        ["value"] = ScalarJson(e.Type, e.Value)
+                    })
+                    .ToArray();
+                break;
+            case ReferenceNode reference:
+                fields["area"] = AreaJson(reference.Reference);
+                break;
+            case SheetReferenceNode sheetReference:
+                fields["sheet"] = sheetReference.Sheet;
+                fields["area"] = AreaJson(sheetReference.Reference);
+                break;
+            case BangReferenceNode bangReference:
+                fields["area"] = AreaJson(bangReference.Reference);
+                break;
+            case Reference3DNode reference3D:
+                fields["firstSheet"] = reference3D.FirstSheet;
+                fields["lastSheet"] = reference3D.LastSheet;
+                fields["area"] = AreaJson(reference3D.Reference);
+                break;
+            case ExternalSheetReferenceNode externalSheetReference:
+                fields["workbookIndex"] = externalSheetReference.WorkbookIndex;
+                fields["sheet"] = externalSheetReference.Sheet;
+                fields["area"] = AreaJson(externalSheetReference.Reference);
+                break;
+            case ExternalReference3DNode externalReference3D:
+                fields["workbookIndex"] = externalReference3D.WorkbookIndex;
+                fields["firstSheet"] = externalReference3D.FirstSheet;
+                fields["lastSheet"] = externalReference3D.LastSheet;
+                fields["area"] = AreaJson(externalReference3D.Reference);
+                break;
+            case FunctionNode function:
+                fields["sheet"] = function.Sheet;
+                fields["name"] = function.Name;
+                break;
+            case ExternalFunctionNode externalFunction:
+                fields["workbookIndex"] = externalFunction.WorkbookIndex;
+                fields["sheet"] = externalFunction.Sheet;
+                fields["name"] = externalFunction.Name;
+                break;
+            case CellFunctionNode cellFunction:
+                fields["cell"] = RowColJson(cellFunction.RowCol);
+                break;
+            case StructureReferenceNode structure:
+                fields["table"] = structure.Table;
+                fields["area"] = new Dictionary<string, object>
+                {
+                    ["flags"] = (int)structure.Area
+                };
+                fields["firstColumn"] = structure.FirstColumn;
+                fields["lastColumn"] = structure.LastColumn;
+                break;
+            case ExternalStructureReferenceNode externalStructure:
+                fields["workbookIndex"] = externalStructure.WorkbookIndex;
+                fields["table"] = externalStructure.Table;
+                fields["area"] = new Dictionary<string, object>
+                {
+                    ["flags"] = (int)externalStructure.Area
+                };
+                fields["firstColumn"] = externalStructure.FirstColumn;
+                fields["lastColumn"] = externalStructure.LastColumn;
+                break;
+            case NameNode name:
+                fields["name"] = name.Name;
+                break;
+            case SheetNameNode sheetName:
+                fields["sheet"] = sheetName.Sheet;
+                fields["name"] = sheetName.Name;
+                break;
+            case BangNameNode bangName:
+                fields["name"] = bangName.Name;
+                break;
+            case ExternalNameNode externalName:
+                fields["workbookIndex"] = externalName.WorkbookIndex;
+                fields["name"] = externalName.Name;
+                break;
+            case ExternalSheetNameNode externalSheetName:
+                fields["workbookIndex"] = externalSheetName.WorkbookIndex;
+                fields["sheet"] = externalSheetName.Sheet;
+                fields["name"] = externalSheetName.Name;
+                break;
+            case BinaryNode binary:
+                fields["operator"] = BinaryName(binary.Operation);
+                break;
+            case UnaryNode unary:
+                fields["operator"] = UnaryName(unary.Operation);
+                break;
+        }
+
+        return fields;
+    }
+
+    private static string RustType(string type)
+    {
+        return type switch
+        {
+            "Number" or "Logical" or "Text" or "Error" or "Blank" => "value",
+            _ => char.ToLowerInvariant(type[0]) + type[1..]
+        };
+    }
+
+    private static string ScalarType(string type)
+    {
+        return type.ToLowerInvariant();
+    }
+
+    private static object ScalarJson(string type, object value)
+    {
+        if (type == "Blank")
+            return null;
+        return value;
+    }
+
+    private static object AxisJson(ReferenceAxisType type, int value)
+    {
+        return new Dictionary<string, object>
+        {
+            ["type"] = type switch
+            {
+                ReferenceAxisType.Relative => "relative",
+                ReferenceAxisType.Absolute => "absolute",
+                _ => "none"
+            },
+            ["value"] = value
+        };
+    }
+
+    private static object RowColJson(RowCol rowCol)
+    {
+        return new Dictionary<string, object>
+        {
+            ["style"] = rowCol.Style == ReferenceStyle.A1 ? "A1" : "R1C1",
+            ["row"] = AxisJson(rowCol.RowType, rowCol.RowValue),
+            ["column"] = AxisJson(rowCol.ColumnType, rowCol.ColumnValue)
+        };
+    }
+
+    private static object AreaJson(ReferenceArea area)
+    {
+        return new Dictionary<string, object>
+        {
+            ["style"] = area.Style == ReferenceStyle.A1 ? "A1" : "R1C1",
+            ["first"] = RowColJson(area.First),
+            ["second"] = RowColJson(area.Second)
+        };
+    }
+
+    private static string BinaryName(BinaryOperation operation)
+    {
+        return operation switch
+        {
+            BinaryOperation.Concat => "concat",
+            BinaryOperation.Addition => "add",
+            BinaryOperation.Subtraction => "subtract",
+            BinaryOperation.Multiplication => "multiply",
+            BinaryOperation.Division => "divide",
+            BinaryOperation.Power => "power",
+            BinaryOperation.GreaterOrEqualThan => "greaterOrEqual",
+            BinaryOperation.LessOrEqualThan => "lessOrEqual",
+            BinaryOperation.LessThan => "less",
+            BinaryOperation.GreaterThan => "greater",
+            BinaryOperation.NotEqual => "notEqual",
+            BinaryOperation.Equal => "equal",
+            BinaryOperation.Union => "union",
+            BinaryOperation.Intersection => "intersection",
+            BinaryOperation.Range => "range",
+            _ => "unknown"
+        };
+    }
+
+    private static string UnaryName(UnaryOperation operation)
+    {
+        return operation switch
+        {
+            UnaryOperation.Plus => "plus",
+            UnaryOperation.Minus => "minus",
+            UnaryOperation.Percent => "percent",
+            UnaryOperation.ImplicitIntersection => "implicitIntersection",
+            UnaryOperation.SpillRange => "spill",
+            _ => "unknown"
+        };
     }
 }

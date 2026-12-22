@@ -1,6 +1,6 @@
 [package]
 name = "closedxml-parser"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 rust-version = "1.70"
 authors = ["ClosedXML.Parser Rust port contributors"]

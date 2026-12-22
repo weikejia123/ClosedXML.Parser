@@ -1,5 +1,5 @@
 use closedxml_parser::parser::{parse_a1_default, parse_r1c1_default};
-use closedxml_parser::references::{extract_references, ReferenceKind};
+use closedxml_parser::references::{extract_references, ReferenceKind, ReferenceRole};
 
 fn kinds(formula: &str) -> Vec<(&'static str, &'static str)> {
     extract_references(&parse_a1_default(formula).unwrap())
@@ -40,12 +40,19 @@ fn function_arguments_are_extracted() {
 #[test]
 fn indirect_and_offset_make_nested_references_dynamic() {
     let refs = extract_references(&parse_a1_default("INDIRECT(A1)").unwrap());
-    assert_eq!(refs.len(), 1);
+    assert_eq!(refs.len(), 2);
     assert_eq!(refs[0].kind, ReferenceKind::Dynamic);
+    assert_eq!(refs[0].role, ReferenceRole::DynamicTarget);
+    assert_eq!(refs[0].name.as_deref(), Some("INDIRECT"));
+    assert_eq!(refs[1].kind, ReferenceKind::Dynamic);
+    assert_eq!(refs[1].role, ReferenceRole::DynamicArgument);
+    assert_eq!(refs[1].dynamic_parent.as_deref(), Some("INDIRECT"));
 
     let refs = extract_references(&parse_a1_default("OFFSET(A1, 1, 1)").unwrap());
-    assert_eq!(refs.len(), 1);
+    assert_eq!(refs.len(), 2);
     assert_eq!(refs[0].kind, ReferenceKind::Dynamic);
+    assert_eq!(refs[0].role, ReferenceRole::DynamicTarget);
+    assert_eq!(refs[1].role, ReferenceRole::DynamicArgument);
 }
 
 #[test]
@@ -83,6 +90,26 @@ fn external_and_3d_references_are_flagged() {
     assert_eq!(refs.len(), 1);
     assert!(refs[0].is_3d);
     assert_eq!(refs[0].sheet.as_deref(), Some("First:Last"));
+    assert_eq!(refs[0].first_sheet.as_deref(), Some("First"));
+    assert_eq!(refs[0].last_sheet.as_deref(), Some("Last"));
+}
+
+#[test]
+fn cell_function_self_reference_is_extracted() {
+    let refs = extract_references(&parse_a1_default("A1(TRUE)").unwrap());
+    assert_eq!(refs.len(), 1);
+    assert_eq!(refs[0].node_type, "cellFunction");
+    assert_eq!(refs[0].role, ReferenceRole::Direct);
+    assert!(refs[0].cell.is_some());
+    assert_eq!(refs[0].cell.unwrap().display_a1(), "A1");
+}
+
+#[test]
+fn non_dynamic_function_arguments_remain_direct() {
+    let refs = extract_references(&parse_a1_default("SUM(A1)").unwrap());
+    assert_eq!(refs.len(), 1);
+    assert_eq!(refs[0].role, ReferenceRole::Direct);
+    assert_eq!(refs[0].kind, ReferenceKind::Static);
 }
 
 #[test]

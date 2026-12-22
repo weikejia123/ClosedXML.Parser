@@ -102,3 +102,28 @@
     SHA-256 checksums; `dist/` is not committed.
 13. Expanded tests to 102 integration tests; all pass on macOS arm64 and
     Linux x86_64.
+
+## 2026-12-22 — phase 3: core capability verification and hardening
+
+1. Re-ran the C#↔Rust differential with a new semantic AST mode:
+   * Enron 946,320: tokens 0 diff, parse 0 diff, semantic 0 diff.
+   * Euses 89,295: tokens 0 diff, parse 0 diff, semantic 0 diff.
+   * Contributions, R1C1 samples, curated samples and conversions: 0 diff.
+2. Replaced recursive `AstNode::clone` and `PartialEq` with iterative traversal;
+   added a 20,000-node clone/equality regression.
+3. Replaced recursive `json_to_ast` with an iterative deserializer plus
+   `json_to_ast_with_limit`; deep programmatic input returns `nesting_too_deep`.
+4. Hardened AST Document contract: required `contractVersion`, `formula`,
+   `mode`, `ast`; validated ranges against the formula and UTF-8 boundaries;
+   added `docs/ast-document-schema.json`.
+5. Improved reference extraction: 3D first/last sheets, cell-function `cell`,
+   `ReferenceRole` (Direct/DynamicArgument/DynamicTarget), `dynamic_parent`.
+6. Made CLI argument parsing strict; invalid/unknown/missing arguments exit 2.
+7. Added generated-asset reproducibility:
+   `tools/build_generated.py --check` and `tools/check_assets.sh`; rustfmt
+   normalization.
+8. Clarified `excel_safe` as resource policy, added `resource_safe` alias.
+9. Local verification: 118 integration tests pass; `cargo build --release
+   --offline` and CLI smoke pass.
+10. Bumped crate to `1.0.1`; added `docs/release-1.0.1.md`; source package only
+    for audit (Linux packaging deferred).

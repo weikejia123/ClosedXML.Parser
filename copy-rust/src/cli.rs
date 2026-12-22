@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use closedxml_parser::ast::AstNode;
 use closedxml_parser::factory::AstFactoryImpl;
 use closedxml_parser::json::{
-    area_to_json, encode_json, parse_json, structured_area_to_json, JsonValue,
+    area_to_json, encode_json, parse_json, rowcol_to_json, structured_area_to_json, JsonValue,
 };
 use closedxml_parser::parser::{parse_a1_with_options, parse_r1c1_with_options, ParseOptions};
 use closedxml_parser::reference::ReferenceStyle;
@@ -69,7 +69,6 @@ struct ParsedArgs {
     json_input: bool,
     pretty: bool,
     mode_a1: bool,
-    to_a1: bool,
     document: bool,
     safe: bool,
     max_depth: Option<usize>,
@@ -78,7 +77,7 @@ struct ParsedArgs {
     max_array_cells: Option<usize>,
 }
 
-fn parse_args(args: &[String], allow_mode: bool) -> ParsedArgs {
+fn parse_args(args: &[String], _allow_mode: bool) -> Result<ParsedArgs, String> {
     let mut out = ParsedArgs {
         formula: None,
         file: None,
@@ -87,7 +86,6 @@ fn parse_args(args: &[String], allow_mode: bool) -> ParsedArgs {
         json_input: false,
         pretty: false,
         mode_a1: true,
-        to_a1: true,
         document: false,
         safe: false,
         max_depth: None,
@@ -100,15 +98,23 @@ fn parse_args(args: &[String], allow_mode: bool) -> ParsedArgs {
         match args[i].as_str() {
             "--formula" => {
                 i += 1;
-                if i < args.len() {
-                    out.formula = Some(args[i].clone());
+                if i >= args.len() {
+                    return Err("--formula requires a value.".to_string());
                 }
+                if out.formula.is_some() || out.file.is_some() {
+                    return Err("Only one formula/file source may be supplied.".to_string());
+                }
+                out.formula = Some(args[i].clone());
             }
             "--file" | "-f" => {
                 i += 1;
-                if i < args.len() {
-                    out.file = Some(args[i].clone());
+                if i >= args.len() {
+                    return Err("--file requires a path.".to_string());
                 }
+                if out.formula.is_some() || out.file.is_some() {
+                    return Err("Only one formula/file source may be supplied.".to_string());
+                }
+                out.file = Some(args[i].clone());
             }
             "--json" => out.json = true,
             "--jsonl" => {
@@ -121,65 +127,68 @@ fn parse_args(args: &[String], allow_mode: bool) -> ParsedArgs {
             "--safe" => out.safe = true,
             "--max-depth" => {
                 i += 1;
-                if i < args.len() {
-                    out.max_depth = args[i].parse::<usize>().ok();
+                if i >= args.len() {
+                    return Err("--max-depth requires a value.".to_string());
                 }
+                out.max_depth = Some(
+                    args[i]
+                        .parse::<usize>()
+                        .map_err(|_| "--max-depth must be a non-negative integer.".to_string())?,
+                );
             }
             "--max-input-len" => {
                 i += 1;
-                if i < args.len() {
-                    out.max_input_len = args[i].parse::<usize>().ok();
+                if i >= args.len() {
+                    return Err("--max-input-len requires a value.".to_string());
                 }
+                out.max_input_len =
+                    Some(args[i].parse::<usize>().map_err(|_| {
+                        "--max-input-len must be a non-negative integer.".to_string()
+                    })?);
             }
             "--max-tokens" => {
                 i += 1;
-                if i < args.len() {
-                    out.max_tokens = args[i].parse::<usize>().ok();
+                if i >= args.len() {
+                    return Err("--max-tokens requires a value.".to_string());
                 }
+                out.max_tokens = Some(
+                    args[i]
+                        .parse::<usize>()
+                        .map_err(|_| "--max-tokens must be a non-negative integer.".to_string())?,
+                );
             }
             "--max-array-cells" => {
                 i += 1;
-                if i < args.len() {
-                    out.max_array_cells = args[i].parse::<usize>().ok();
+                if i >= args.len() {
+                    return Err("--max-array-cells requires a value.".to_string());
                 }
+                out.max_array_cells = Some(args[i].parse::<usize>().map_err(|_| {
+                    "--max-array-cells must be a non-negative integer.".to_string()
+                })?);
             }
             "--mode" => {
                 i += 1;
-                if i < args.len() {
-                    out.mode_a1 = match normalize(args[i].as_str()).as_str() {
-                        "a1" => true,
-                        "r1c1" => false,
-                        _ => true,
-                    };
+                if i >= args.len() {
+                    return Err("--mode requires a value (a1 or r1c1).".to_string());
                 }
+                out.mode_a1 = match normalize(args[i].as_str()).as_str() {
+                    "a1" => true,
+                    "r1c1" => false,
+                    other => {
+                        return Err(format!("--mode must be 'a1' or 'r1c1', got '{}'.", other))
+                    }
+                };
             }
-            "--to" => {
-                i += 1;
-                if i < args.len() {
-                    out.to_a1 = match normalize(args[i].as_str()).as_str() {
-                        "a1" => true,
-                        "r1c1" => false,
-                        _ => true,
-                    };
-                }
-            }
-            "--row" => {
-                i += 1;
-                // handled by caller
-            }
-            "--col" => {
-                i += 1;
-            }
-            "--text" => out.json = false,
             arg if !arg.starts_with('-') && out.formula.is_none() && out.file.is_none() => {
                 out.formula = Some(arg.to_string());
             }
-            _ => {}
+            other => {
+                return Err(format!("Unknown option or extra argument '{}'.", other));
+            }
         }
         i += 1;
     }
-    let _ = allow_mode;
-    out
+    Ok(out)
 }
 
 fn options_for(parsed: &ParsedArgs) -> ParseOptions {
@@ -208,7 +217,14 @@ fn normalize(s: &str) -> String {
 }
 
 fn run_parse(args: &[String]) -> ExitCode {
-    let parsed = parse_args(args, true);
+    let parsed = match parse_args(args, true) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            eprintln!("Invalid arguments: {}", error);
+            print_help();
+            return ExitCode::from(2);
+        }
+    };
     let options = options_for(&parsed);
 
     if let Some(ref path) = parsed.file {
@@ -459,7 +475,14 @@ fn print_error(formula: &str, error: &ParseError, json: bool, pretty: bool) {
 }
 
 fn run_references(args: &[String]) -> ExitCode {
-    let parsed = parse_args(args, true);
+    let parsed = match parse_args(args, true) {
+        Ok(parsed) => parsed,
+        Err(error) => {
+            eprintln!("Invalid arguments: {}", error);
+            print_help();
+            return ExitCode::from(2);
+        }
+    };
     let options = options_for(&parsed);
     let style = if parsed.mode_a1 {
         ReferenceStyle::A1
@@ -558,6 +581,10 @@ fn reference_json(reference: &ExtractedReference) -> JsonValue {
             "kind",
             JsonValue::String(reference.kind.as_str().to_string()),
         ),
+        (
+            "role",
+            JsonValue::String(reference.role.as_str().to_string()),
+        ),
         ("type", JsonValue::String(reference.node_type.to_string())),
         (
             "range",
@@ -570,11 +597,20 @@ fn reference_json(reference: &ExtractedReference) -> JsonValue {
     if let Some(sheet) = &reference.sheet {
         entries.push(("sheet", JsonValue::String(sheet.clone())));
     }
+    if let Some(first_sheet) = &reference.first_sheet {
+        entries.push(("firstSheet", JsonValue::String(first_sheet.clone())));
+    }
+    if let Some(last_sheet) = &reference.last_sheet {
+        entries.push(("lastSheet", JsonValue::String(last_sheet.clone())));
+    }
     if let Some(workbook_index) = reference.workbook_index {
         entries.push(("workbookIndex", JsonValue::Number(workbook_index as f64)));
     }
     if let Some(area) = reference.area {
         entries.push(("area", area_to_json(area)));
+    }
+    if let Some(cell) = reference.cell {
+        entries.push(("cell", rowcol_to_json(cell)));
     }
     if let Some(area) = reference.structured_area {
         entries.push(("area", structured_area_to_json(area)));
@@ -591,6 +627,9 @@ fn reference_json(reference: &ExtractedReference) -> JsonValue {
     if let Some(name) = &reference.name {
         entries.push(("name", JsonValue::String(name.clone())));
     }
+    if let Some(parent) = &reference.dynamic_parent {
+        entries.push(("dynamicParent", JsonValue::String(parent.clone())));
+    }
     if reference.is_external {
         entries.push(("isExternal", JsonValue::Bool(true)));
     }
@@ -606,7 +645,12 @@ fn reference_json(reference: &ExtractedReference) -> JsonValue {
 }
 
 fn reference_text(reference: &ExtractedReference, style: ReferenceStyle) -> String {
-    let mut out = format!("{} {}", reference.kind.as_str(), reference.node_type);
+    let mut out = format!(
+        "{} {} {}",
+        reference.kind.as_str(),
+        reference.role.as_str(),
+        reference.node_type
+    );
     if let Some(workbook_index) = reference.workbook_index {
         out.push_str(&format!(" [{}]", workbook_index));
     }
@@ -615,6 +659,9 @@ fn reference_text(reference: &ExtractedReference, style: ReferenceStyle) -> Stri
     }
     if let Some(area) = reference.area {
         out.push_str(&format!(" {}", area.display(style)));
+    }
+    if let Some(cell) = reference.cell {
+        out.push_str(&format!(" {}", cell.display(style)));
     }
     if let Some(area) = reference.structured_area {
         if !area.is_none() {
@@ -626,6 +673,9 @@ fn reference_text(reference: &ExtractedReference, style: ReferenceStyle) -> Stri
     }
     if let Some(name) = &reference.name {
         out.push_str(&format!(" name={}", name));
+    }
+    if let Some(parent) = &reference.dynamic_parent {
+        out.push_str(&format!(" dynamicParent={}", parent));
     }
     out
 }
@@ -642,26 +692,60 @@ fn run_convert(args: &[String]) -> ExitCode {
         match args[i].as_str() {
             "--to" => {
                 i += 1;
-                if i < args.len() {
-                    to_a1 = normalize(args[i].as_str()) == "a1";
+                if i >= args.len() {
+                    eprintln!("Invalid arguments: --to requires a value (a1 or r1c1).");
+                    return ExitCode::from(2);
                 }
+                to_a1 = match normalize(args[i].as_str()).as_str() {
+                    "a1" => true,
+                    "r1c1" => false,
+                    other => {
+                        eprintln!(
+                            "Invalid arguments: --to must be 'a1' or 'r1c1', got '{}'.",
+                            other
+                        );
+                        return ExitCode::from(2);
+                    }
+                };
             }
             "--row" => {
                 i += 1;
-                if i < args.len() {
-                    row = args[i].parse::<i32>().ok();
+                if i >= args.len() {
+                    eprintln!("Invalid arguments: --row requires an integer.");
+                    return ExitCode::from(2);
                 }
+                row = Some(match args[i].parse::<i32>() {
+                    Ok(value) => value,
+                    Err(_) => {
+                        eprintln!("Invalid arguments: --row must be an integer.");
+                        return ExitCode::from(2);
+                    }
+                });
             }
             "--col" => {
                 i += 1;
-                if i < args.len() {
-                    col = args[i].parse::<i32>().ok();
+                if i >= args.len() {
+                    eprintln!("Invalid arguments: --col requires an integer.");
+                    return ExitCode::from(2);
                 }
+                col = Some(match args[i].parse::<i32>() {
+                    Ok(value) => value,
+                    Err(_) => {
+                        eprintln!("Invalid arguments: --col must be an integer.");
+                        return ExitCode::from(2);
+                    }
+                });
             }
             "--json" => json = true,
             "--pretty" => pretty = true,
             arg if !arg.starts_with('-') && formula.is_none() => formula = Some(arg.to_string()),
-            _ => {}
+            other => {
+                eprintln!(
+                    "Invalid arguments: unknown option or extra argument '{}'.",
+                    other
+                );
+                return ExitCode::from(2);
+            }
         }
         i += 1;
     }

@@ -259,7 +259,7 @@ pub enum NodeKind {
     },
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct AstNode {
     pub range: SymbolRange,
     pub kind: NodeKind,
@@ -472,8 +472,507 @@ fn structure_reference_display(
 impl PartialEq for AstNode {
     fn eq(&self, other: &Self) -> bool {
         // Ranges are diagnostic metadata; structural equality mirrors the
-        // upstream C# AST records, which do not store ranges.
-        self.kind == other.kind
+        // upstream C# AST records, which do not store ranges.  Traverse
+        // iteratively so deep left-associative trees cannot overflow the stack.
+        let mut stack: Vec<(&AstNode, &AstNode)> = vec![(self, other)];
+        while let Some((left, right)) = stack.pop() {
+            if !shallow_kind_eq(&left.kind, &right.kind) {
+                return false;
+            }
+            match (&left.kind, &right.kind) {
+                (
+                    NodeKind::Binary {
+                        left: left_child,
+                        right: right_child,
+                        ..
+                    },
+                    NodeKind::Binary {
+                        left: other_left,
+                        right: other_right,
+                        ..
+                    },
+                ) => {
+                    stack.push((left_child, other_left));
+                    stack.push((right_child, other_right));
+                }
+                (
+                    NodeKind::Unary { operand, .. },
+                    NodeKind::Unary {
+                        operand: other_operand,
+                        ..
+                    },
+                ) => {
+                    stack.push((operand, other_operand));
+                }
+                (
+                    NodeKind::Function { arguments, .. },
+                    NodeKind::Function {
+                        arguments: other_arguments,
+                        ..
+                    },
+                ) => {
+                    if arguments.len() != other_arguments.len() {
+                        return false;
+                    }
+                    for (a, b) in arguments.iter().zip(other_arguments.iter()) {
+                        stack.push((a, b));
+                    }
+                }
+                (
+                    NodeKind::ExternalFunction { arguments, .. },
+                    NodeKind::ExternalFunction {
+                        arguments: other_arguments,
+                        ..
+                    },
+                ) => {
+                    if arguments.len() != other_arguments.len() {
+                        return false;
+                    }
+                    for (a, b) in arguments.iter().zip(other_arguments.iter()) {
+                        stack.push((a, b));
+                    }
+                }
+                (
+                    NodeKind::CellFunction { arguments, .. },
+                    NodeKind::CellFunction {
+                        arguments: other_arguments,
+                        ..
+                    },
+                ) => {
+                    if arguments.len() != other_arguments.len() {
+                        return false;
+                    }
+                    for (a, b) in arguments.iter().zip(other_arguments.iter()) {
+                        stack.push((a, b));
+                    }
+                }
+                _ => {}
+            }
+        }
+        true
+    }
+}
+
+fn shallow_kind_eq(left: &NodeKind, right: &NodeKind) -> bool {
+    match (left, right) {
+        (NodeKind::Value(a), NodeKind::Value(b)) => a == b,
+        (
+            NodeKind::Array {
+                rows: r1,
+                columns: c1,
+                elements: e1,
+            },
+            NodeKind::Array {
+                rows: r2,
+                columns: c2,
+                elements: e2,
+            },
+        ) => r1 == r2 && c1 == c2 && e1 == e2,
+        (NodeKind::Reference(a), NodeKind::Reference(b)) => a == b,
+        (
+            NodeKind::SheetReference {
+                sheet: s1,
+                reference: r1,
+            },
+            NodeKind::SheetReference {
+                sheet: s2,
+                reference: r2,
+            },
+        ) => s1 == s2 && r1 == r2,
+        (NodeKind::BangReference(a), NodeKind::BangReference(b)) => a == b,
+        (
+            NodeKind::Reference3D {
+                first_sheet: f1,
+                last_sheet: l1,
+                reference: r1,
+            },
+            NodeKind::Reference3D {
+                first_sheet: f2,
+                last_sheet: l2,
+                reference: r2,
+            },
+        ) => f1 == f2 && l1 == l2 && r1 == r2,
+        (
+            NodeKind::ExternalSheetReference {
+                workbook_index: w1,
+                sheet: s1,
+                reference: r1,
+            },
+            NodeKind::ExternalSheetReference {
+                workbook_index: w2,
+                sheet: s2,
+                reference: r2,
+            },
+        ) => w1 == w2 && s1 == s2 && r1 == r2,
+        (
+            NodeKind::ExternalReference3D {
+                workbook_index: w1,
+                first_sheet: f1,
+                last_sheet: l1,
+                reference: r1,
+            },
+            NodeKind::ExternalReference3D {
+                workbook_index: w2,
+                first_sheet: f2,
+                last_sheet: l2,
+                reference: r2,
+            },
+        ) => w1 == w2 && f1 == f2 && l1 == l2 && r1 == r2,
+        (
+            NodeKind::Function {
+                sheet: s1,
+                name: n1,
+                ..
+            },
+            NodeKind::Function {
+                sheet: s2,
+                name: n2,
+                ..
+            },
+        ) => s1 == s2 && n1 == n2,
+        (
+            NodeKind::ExternalFunction {
+                workbook_index: w1,
+                sheet: s1,
+                name: n1,
+                ..
+            },
+            NodeKind::ExternalFunction {
+                workbook_index: w2,
+                sheet: s2,
+                name: n2,
+                ..
+            },
+        ) => w1 == w2 && s1 == s2 && n1 == n2,
+        (NodeKind::CellFunction { cell: c1, .. }, NodeKind::CellFunction { cell: c2, .. }) => {
+            c1 == c2
+        }
+        (
+            NodeKind::StructureReference {
+                table: t1,
+                area: a1,
+                first_column: f1,
+                last_column: l1,
+            },
+            NodeKind::StructureReference {
+                table: t2,
+                area: a2,
+                first_column: f2,
+                last_column: l2,
+            },
+        ) => t1 == t2 && a1 == a2 && f1 == f2 && l1 == l2,
+        (
+            NodeKind::ExternalStructureReference {
+                workbook_index: w1,
+                table: t1,
+                area: a1,
+                first_column: f1,
+                last_column: l1,
+            },
+            NodeKind::ExternalStructureReference {
+                workbook_index: w2,
+                table: t2,
+                area: a2,
+                first_column: f2,
+                last_column: l2,
+            },
+        ) => w1 == w2 && t1 == t2 && a1 == a2 && f1 == f2 && l1 == l2,
+        (NodeKind::Name(a), NodeKind::Name(b)) => a == b,
+        (
+            NodeKind::SheetName {
+                sheet: s1,
+                name: n1,
+            },
+            NodeKind::SheetName {
+                sheet: s2,
+                name: n2,
+            },
+        ) => s1 == s2 && n1 == n2,
+        (NodeKind::BangName(a), NodeKind::BangName(b)) => a == b,
+        (
+            NodeKind::ExternalName {
+                workbook_index: w1,
+                name: n1,
+            },
+            NodeKind::ExternalName {
+                workbook_index: w2,
+                name: n2,
+            },
+        ) => w1 == w2 && n1 == n2,
+        (
+            NodeKind::ExternalSheetName {
+                workbook_index: w1,
+                sheet: s1,
+                name: n1,
+            },
+            NodeKind::ExternalSheetName {
+                workbook_index: w2,
+                sheet: s2,
+                name: n2,
+            },
+        ) => w1 == w2 && s1 == s2 && n1 == n2,
+        (NodeKind::Binary { operation: o1, .. }, NodeKind::Binary { operation: o2, .. }) => {
+            o1 == o2
+        }
+        (NodeKind::Unary { operation: o1, .. }, NodeKind::Unary { operation: o2, .. }) => o1 == o2,
+        _ => false,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ChildSlot {
+    Left,
+    Right,
+    Operand,
+    Arguments,
+}
+
+struct CloneFrame<'a> {
+    range: SymbolRange,
+    kind: NodeKind,
+    children: Vec<&'a AstNode>,
+    groups: Vec<(ChildSlot, usize, usize)>,
+}
+
+impl Clone for AstNode {
+    fn clone(&self) -> Self {
+        enum Task<'a> {
+            Enter(&'a AstNode),
+            Exit(CloneFrame<'a>),
+        }
+
+        let mut tasks: Vec<Task<'_>> = vec![Task::Enter(self)];
+        let mut results: Vec<AstNode> = Vec::new();
+
+        while let Some(task) = tasks.pop() {
+            match task {
+                Task::Enter(node) => {
+                    let frame = clone_frame(node);
+                    let children = frame.children.clone();
+                    tasks.push(Task::Exit(frame));
+                    for child in children.iter().rev() {
+                        tasks.push(Task::Enter(child));
+                    }
+                }
+                Task::Exit(mut frame) => {
+                    for (slot, _start, count) in frame.groups.iter().rev() {
+                        let mut values = Vec::with_capacity(*count);
+                        for _ in 0..*count {
+                            values.push(results.pop().expect("cloned child result"));
+                        }
+                        values.reverse();
+                        attach_children(&mut frame.kind, *slot, values);
+                    }
+                    results.push(AstNode::new(frame.range, frame.kind));
+                }
+            }
+        }
+
+        results.pop().expect("cloned root result")
+    }
+}
+
+fn placeholder_node() -> AstNode {
+    AstNode::new(SymbolRange::default(), NodeKind::Name(String::new()))
+}
+
+fn clone_frame<'a>(node: &'a AstNode) -> CloneFrame<'a> {
+    let mut children: Vec<&'a AstNode> = Vec::new();
+    let mut groups: Vec<(ChildSlot, usize, usize)> = Vec::new();
+
+    let kind = match &node.kind {
+        NodeKind::Value(value) => NodeKind::Value(value.clone()),
+        NodeKind::Array {
+            rows,
+            columns,
+            elements,
+        } => NodeKind::Array {
+            rows: *rows,
+            columns: *columns,
+            elements: elements.clone(),
+        },
+        NodeKind::Reference(reference) => NodeKind::Reference(*reference),
+        NodeKind::SheetReference { sheet, reference } => NodeKind::SheetReference {
+            sheet: sheet.clone(),
+            reference: *reference,
+        },
+        NodeKind::BangReference(reference) => NodeKind::BangReference(*reference),
+        NodeKind::Reference3D {
+            first_sheet,
+            last_sheet,
+            reference,
+        } => NodeKind::Reference3D {
+            first_sheet: first_sheet.clone(),
+            last_sheet: last_sheet.clone(),
+            reference: *reference,
+        },
+        NodeKind::ExternalSheetReference {
+            workbook_index,
+            sheet,
+            reference,
+        } => NodeKind::ExternalSheetReference {
+            workbook_index: *workbook_index,
+            sheet: sheet.clone(),
+            reference: *reference,
+        },
+        NodeKind::ExternalReference3D {
+            workbook_index,
+            first_sheet,
+            last_sheet,
+            reference,
+        } => NodeKind::ExternalReference3D {
+            workbook_index: *workbook_index,
+            first_sheet: first_sheet.clone(),
+            last_sheet: last_sheet.clone(),
+            reference: *reference,
+        },
+        NodeKind::Function {
+            sheet,
+            name,
+            arguments,
+        } => {
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::Function {
+                sheet: sheet.clone(),
+                name: name.clone(),
+                arguments: Vec::new(),
+            }
+        }
+        NodeKind::ExternalFunction {
+            workbook_index,
+            sheet,
+            name,
+            arguments,
+        } => {
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::ExternalFunction {
+                workbook_index: *workbook_index,
+                sheet: sheet.clone(),
+                name: name.clone(),
+                arguments: Vec::new(),
+            }
+        }
+        NodeKind::CellFunction { cell, arguments } => {
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::CellFunction {
+                cell: *cell,
+                arguments: Vec::new(),
+            }
+        }
+        NodeKind::StructureReference {
+            table,
+            area,
+            first_column,
+            last_column,
+        } => NodeKind::StructureReference {
+            table: table.clone(),
+            area: *area,
+            first_column: first_column.clone(),
+            last_column: last_column.clone(),
+        },
+        NodeKind::ExternalStructureReference {
+            workbook_index,
+            table,
+            area,
+            first_column,
+            last_column,
+        } => NodeKind::ExternalStructureReference {
+            workbook_index: *workbook_index,
+            table: table.clone(),
+            area: *area,
+            first_column: first_column.clone(),
+            last_column: last_column.clone(),
+        },
+        NodeKind::Name(name) => NodeKind::Name(name.clone()),
+        NodeKind::SheetName { sheet, name } => NodeKind::SheetName {
+            sheet: sheet.clone(),
+            name: name.clone(),
+        },
+        NodeKind::BangName(name) => NodeKind::BangName(name.clone()),
+        NodeKind::ExternalName {
+            workbook_index,
+            name,
+        } => NodeKind::ExternalName {
+            workbook_index: *workbook_index,
+            name: name.clone(),
+        },
+        NodeKind::ExternalSheetName {
+            workbook_index,
+            sheet,
+            name,
+        } => NodeKind::ExternalSheetName {
+            workbook_index: *workbook_index,
+            sheet: sheet.clone(),
+            name: name.clone(),
+        },
+        NodeKind::Binary {
+            operation,
+            left,
+            right,
+        } => {
+            children.push(left);
+            children.push(right);
+            groups.push((ChildSlot::Left, 0, 1));
+            groups.push((ChildSlot::Right, 1, 1));
+            NodeKind::Binary {
+                operation: *operation,
+                left: Box::new(placeholder_node()),
+                right: Box::new(placeholder_node()),
+            }
+        }
+        NodeKind::Unary { operation, operand } => {
+            children.push(operand);
+            groups.push((ChildSlot::Operand, 0, 1));
+            NodeKind::Unary {
+                operation: *operation,
+                operand: Box::new(placeholder_node()),
+            }
+        }
+    };
+
+    CloneFrame {
+        range: node.range,
+        kind,
+        children,
+        groups,
+    }
+}
+
+fn attach_children(kind: &mut NodeKind, slot: ChildSlot, mut values: Vec<AstNode>) {
+    match (slot, kind) {
+        (ChildSlot::Left, NodeKind::Binary { left, .. }) => {
+            *left = Box::new(values.pop().expect("left child"));
+        }
+        (ChildSlot::Right, NodeKind::Binary { right, .. }) => {
+            *right = Box::new(values.pop().expect("right child"));
+        }
+        (ChildSlot::Operand, NodeKind::Unary { operand, .. }) => {
+            *operand = Box::new(values.pop().expect("operand"));
+        }
+        (
+            ChildSlot::Arguments,
+            NodeKind::Function { arguments, .. }
+            | NodeKind::ExternalFunction { arguments, .. }
+            | NodeKind::CellFunction { arguments, .. },
+        ) => {
+            *arguments = values;
+        }
+        _ => {}
     }
 }
 

@@ -169,3 +169,37 @@ fn deep_formula_batch_json_does_not_abort() {
     assert!(text.contains("\"ok\":true"));
     fs::remove_file(file).ok();
 }
+
+#[test]
+fn invalid_arguments_are_rejected_not_ignored() {
+    let cases: &[(&[&str], &str)] = &[
+        (&["parse", "A1", "--mode", "a2"], "--mode"),
+        (&["parse", "A1", "--max-depth", "abc"], "--max-depth"),
+        (&["parse", "A1", "--unknown"], "Unknown option"),
+        (&["parse", "A1", "B2"], "extra argument"),
+        (
+            &["convert", "C5", "--to", "r2", "--row", "2", "--col", "6"],
+            "--to",
+        ),
+        (
+            &["convert", "C5", "--to", "r1c1", "--row", "x", "--col", "6"],
+            "--row",
+        ),
+    ];
+
+    for (args, needle) in cases {
+        let out = Command::new(bin()).args(*args).output().unwrap();
+        assert!(
+            !out.status.success(),
+            "arguments {:?} should be rejected",
+            args
+        );
+        let stderr = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            stderr.contains(needle),
+            "stderr {:?} should contain {:?}",
+            stderr,
+            needle
+        );
+    }
+}

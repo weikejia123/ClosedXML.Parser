@@ -50,10 +50,15 @@ and CLI work offline.
 * Primary target: Linux x86_64
 * Verified: Linux x86_64 under `rust:1.98-slim` (`--platform linux/amd64`),
   complete build/test and packaged binary smoke test.
-* Verified: macOS arm64 (development environment), 102 tests.
+* Verified: macOS arm64 (development environment), 118 tests in the current
+  phase (102 in the prior release phase).
 * Windows should work with the standard Cargo toolchain; no OS-specific code.
 * The CLI is a single native executable; it does not require Rust or .NET at
   runtime once built.
+
+Current phase scope: local macOS arm64 build/test only. Linux packaging and
+cross-compilation are deliberately deferred to the real target environment;
+Windows is not required.
 
 ## Quality and packaging scripts
 
@@ -61,10 +66,13 @@ and CLI work offline.
 tools/quality.sh        # fmt check + tests + release build
 tools/verify_linux.sh   # Docker Linux x86_64 build, tests and smoke commands
 tools/package.sh        # deterministic source and Linux x86_64 runtime packages
+tools/package_source.sh # deterministic source package only (no platform build)
+tools/check_assets.sh   # regenerate DFA/masks and verify reproducibility
 ```
 
-`tools/package.sh` writes `dist/closedxml-parser-1.0.0-src.tar.gz`,
-`dist/closedxml-parser-1.0.0-linux-x86_64.tar.gz` and `dist/SHA256SUMS`.
+`tools/package.sh` writes versioned packages such as
+`dist/closedxml-parser-1.0.1-src.tar.gz` and
+`dist/closedxml-parser-1.0.1-linux-x86_64.tar.gz`, plus `dist/SHA256SUMS`.
 `dist/` is intentionally not committed.
 
 ## New CLI resource flags

@@ -13,14 +13,15 @@ The original C# project is treated as a read-only reference asset.
 ## Status
 
 * Baseline upstream commit: `fa7daca41c21e6f7916c8b345f25f37b85fa73c7`
-* Rust crate release: `1.0.0`; release tag: `v1.0.0` (the upstream C# release
+* Rust crate release: `1.0.1`; release tag: `v1.0.1` (the upstream C# release
   tag `1.0.0` is a separate tag and is not reused)
-  Release notes: [`docs/release-1.0.0.md`](docs/release-1.0.0.md)
+  Release notes: [`docs/release-1.0.1.md`](docs/release-1.0.1.md)
 * Rust library, CLI, DFA tables, AST model, visitors and converters: implemented
 * Upstream tests: migrated or equivalent coverage documented in
   [`docs/test-mapping.md`](docs/test-mapping.md)
 * Enron/Euses/Contributions formula datasets: regression-tested
-* 102 integration tests pass on macOS arm64 and Linux x86_64 with Rust 1.98
+* 118 integration tests pass on macOS arm64 with Rust 1.98 (Linux verification
+  is deferred to the target environment in this phase)
 * Stable AST JSON contract (`1.0`), JSON Schema, deserialization and round-trip
   tests: implemented
 * Generic reference extraction, UTF-8/UTF-16 position mapping and stable error
@@ -96,10 +97,11 @@ The binary is `target/release/closedxml-formula`; it runs without Rust or
 * `json::{ast_to_json, ast_to_json_pretty, parse_json, encode_json}`
 * `contract::{CONTRACT_VERSION, json_to_ast, ast_document_json, document_to_ast}`
 * `position::PositionMapper` — UTF-8 byte ↔ UTF-16 code-unit and line/column mapping
-* `references::{extract_references, ExtractedReference, ReferenceKind}`
+* `references::{extract_references, ExtractedReference, ReferenceKind, ReferenceRole}`
 * `error::ErrorCode` — stable machine-readable error codes
 * `ParseOptions::{max_depth, max_input_len, max_tokens, max_array_cells}` and
-  `ParseOptions::excel_safe()`
+  `ParseOptions::excel_safe()` / `resource_safe()` — resource policy, not an
+  Excel legality oracle
 
 The public API specification is in [`docs/api.md`](docs/api.md). The AST JSON
 contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.md).
@@ -125,8 +127,12 @@ contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.m
   errors, not panics.
 * `AstNode` has an iterative `Drop` implementation so very deep left-associative
   formula chains do not overflow the stack when the tree is released.
-* AST JSON serialization/encoding and `JsonValue` drop are iterative; a
-  40,001-character formula serializes without stack overflow.
+* AST JSON serialization/encoding, `JsonValue` drop, `AstNode::clone`,
+  `AstNode::PartialEq` and JSON→AST deserialization are iterative; a
+  40,001-character formula serializes and a 20,000-node clone/equality check
+  run without stack overflow.
+* `json_to_ast_with_limit` rejects overly deep programmatic AST JSON with
+  `nesting_too_deep` instead of crashing.
 
 ## Limits and compatibility
 

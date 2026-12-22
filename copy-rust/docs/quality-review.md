@@ -128,14 +128,14 @@ directory), with `Cargo.toml` and `docs/mapping.md` updated. The original root
 
 | Risk | Severity | Status / mitigation |
 | --- | --- | --- |
-| `AstNode::clone` and `AstNode::PartialEq` are still recursive | Medium | Deep trees should be traversed via JSON/visitor APIs; document limit. Not yet replaced with iterative implementations. |
-| `json_to_ast` is recursive, bounded by JSON depth limit | Low-Medium | `parse_json` caps nesting at 512; programmatic deeper `JsonValue` is caller responsibility. |
+| `AstNode::clone` / `PartialEq` | Resolved | Both are now iterative; 20,000-node clone/equality regression test passes. |
+| `json_to_ast` recursion | Resolved | Deserialization is now iterative with an explicit depth limit; deep programmatic input returns `nesting_too_deep`, not a stack overflow. |
 | Upstream `#REF!A1` test inconsistency | Low | Preserved and documented; matches upstream implementation. |
 | R1C1 cell-function payload uses A1 semantics | Low | Preserved upstream quirk; documented. |
 | Structured-reference edge cases (`[[#Headers],[#Data]]`) fail | Low | Upstream parser limitation; documented, not "fixed" without evidence. |
 | Number formatting differs at extremes | Low | AST JSON keeps numeric values; display strings are diagnostic. |
 | Non-BMP quotation behavior | Low | Mirrors upstream heuristic; Excel behavior not fully proven. |
-| Differential corpus coverage | Medium | Prior 1.03M-formula comparison is preserved as evidence, not rerun here; modern Excel syntax not fully represented. |
+| Differential corpus coverage | Low-Medium | Enron/Euses token/parse/semantic reruns are 0-diff; modern Excel syntax beyond the original corpora still has limited coverage. |
 | Pratt parser is a subset | Informational | Kept as an independent cross-check, not production default; limitations tested. |
 
 No Rust-specific regression was found in the ordinary formula corpus. The
@@ -168,3 +168,44 @@ fixed defects are resource/contract defects around otherwise correct parsing.
   emitted with the packages.
 * The library remains generic: no workbook management, TSIR semantics,
   dependency solver or calculation engine was added.
+
+## 8. Phase-3 hardening (core capability review)
+
+### 8.1 AST clone / equality
+
+Confirmed the previous recursive implementations could overflow on deep
+left-associative trees. Replaced both with iterative traversal and added a
+20,000-node clone/equality regression test.
+
+### 8.2 JSON-to-AST deserialization
+
+Replaced recursive `json_to_ast` with an iterative post-order deserializer and
+an explicit `max_depth` (`json_to_ast_with_limit`). It now rejects deeper
+programmatic input with `nesting_too_deep` instead of exhausting the stack.
+
+### 8.3 AST Document contract
+
+`document_to_ast` now requires `contractVersion`, `formula`, `mode`, and `ast`;
+it rejects empty formulas, unknown modes, ranges outside the formula, and ranges
+not on UTF-8 character boundaries. Added `docs/ast-document-schema.json`.
+
+### 8.4 Reference extraction
+
+Added structured 3D first/last sheet fields, a `cell` field for cell-function
+self references, `ReferenceRole` (`Direct`, `DynamicArgument`, `DynamicTarget`),
+and `dynamic_parent` so `INDIRECT`/`OFFSET` argument references are not
+conflated with the computed target.
+
+### 8.5 CLI argument validation
+
+Unknown options, missing option values, invalid `--mode`/`--to`, non-integer
+limit/row/col values, and extra positional arguments now exit with status 2
+instead of being silently ignored.
+
+### 8.6 Generated asset reproducibility
+
+`tools/build_generated.py --check` regenerates DFA tables and quotation masks,
+formats them with `rustfmt`, and compares against checked-in assets without
+writing. `tools/check_assets.sh` verifies the manifest and source hashes.
+`excel_safe` is explicitly documented as a resource policy, not an Excel
+legality oracle.

@@ -131,13 +131,13 @@ axes, node types and required fields and returns `ErrorCode::JsonError`.
 
 Serialization, encoding, and `AstNode`/`JsonValue` release are iterative and
 verified on a 40,001-character flat formula. `AstNode::clone` and
-`AstNode::PartialEq` remain recursive Rust implementations; cloning or comparing
-a very deep tree can still exhaust the stack. Deep-tree consumers should use the
-iterative JSON/visitor paths or explicit traversal instead of `clone`/`==`.
+`AstNode::PartialEq` are now iterative; a 20,000-node clone/equality regression
+test passes. The AST JSON deserializer is also iterative and enforces an
+explicit depth limit (`json_to_ast_with_limit`, default 512), so programmatic
+deep input returns `nesting_too_deep` rather than overflowing the stack.
 
-`parse_json` bounds JSON nesting at 512 by default. `json_to_ast` itself is
-recursive; the JSON depth limit keeps ordinary documents safe, but a caller can
-construct a deeper `JsonValue` programmatically and must account for that.
+`parse_json` bounds JSON nesting at 512 by default; documents with deeper ASTs
+must use an explicitly raised limit or an iterative consumer.
 
 ## 15. Resource limits are opt-in
 
@@ -146,6 +146,10 @@ The library defaults remain permissive (`max_input_len: None`,
 existing formula compatibility. Services consuming untrusted input should use
 `ParseOptions::excel_safe()` or explicit limits. The CLI exposes `--safe` and
 `--max-*` flags.
+
+`excel_safe` is a **resource-safety policy**, not a complete Excel legality
+rule. It bounds input length, nesting, token count and array cells; it does not
+decide whether a formula is semantically valid in Excel.
 
 ## 16. Git ignore inheritance
 
@@ -159,3 +163,6 @@ original C# project. The CLI source was therefore moved from `src/bin/` to
 names and `INDIRECT`/`OFFSET` arguments as dynamic, but it does not resolve names,
 resolve workbook indices, or evaluate table/`#This Row` semantics. That is
 intentional: the project remains a parser, not a workbook/dependency engine.
+
+New fields distinguish 3D `first_sheet`/`last_sheet`, cell-function `cell`,
+`role` (`Direct`, `DynamicArgument`, `DynamicTarget`) and `dynamic_parent`.

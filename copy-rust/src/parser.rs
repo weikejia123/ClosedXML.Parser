@@ -45,8 +45,10 @@ impl Default for ParseOptions {
 }
 
 impl ParseOptions {
-    /// A conservative profile aligned with Excel's own formula-length and
-    /// nesting limits, plus a token cap for batch services.
+    /// A conservative **resource-safety** profile, not an Excel legality
+    /// oracle. The byte/depth limits are chosen around Excel's practical
+    /// formula and nesting ranges, but `excel_safe` does not decide whether a
+    /// formula is semantically valid in Excel.
     pub fn excel_safe() -> Self {
         Self {
             max_depth: 64,
@@ -54,6 +56,11 @@ impl ParseOptions {
             max_tokens: Some(16384),
             max_array_cells: Some(8192),
         }
+    }
+
+    /// Explicit alias emphasizing that this is a resource policy.
+    pub fn resource_safe() -> Self {
+        Self::excel_safe()
     }
 }
 

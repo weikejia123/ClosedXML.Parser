@@ -1,7 +1,7 @@
 mod support;
 
 use closedxml_parser::contract::{
-    ast_document_json, document_to_ast, json_to_ast, CONTRACT_VERSION,
+    ast_document_json, document_to_ast, json_to_ast, json_to_ast_with_limit, CONTRACT_VERSION,
 };
 use closedxml_parser::json::{ast_to_json, encode_json, parse_json};
 use closedxml_parser::parser::parse_a1_default;
@@ -103,6 +103,105 @@ fn json_to_ast_rejects_missing_fields() {
     let error = json_to_ast(&value).unwrap_err();
     assert_eq!(error.code().as_str(), "json_error");
     assert!(error.message().contains("area"));
+}
+
+#[test]
+fn document_requires_version_formula_and_mode() {
+    let valid = ast_document_json(&parse_a1_default("A1").unwrap(), "A1", ReferenceStyle::A1);
+
+    for missing in ["contractVersion", "formula", "mode", "ast"] {
+        let mut document = valid.clone();
+        if let closedxml_parser::json::JsonValue::Object(entries) = &mut document {
+            entries.retain(|(key, _)| key != missing);
+        }
+        assert!(
+            document_to_ast(&document).is_err(),
+            "missing {} should be rejected",
+            missing
+        );
+    }
+
+    let bad_mode = parse_json(
+        r#"{"contractVersion":"1.0","formula":"A1","mode":"A2","ast":{"type":"name","range":{"start":0,"end":2},"name":"A1"}}"#,
+    )
+    .unwrap();
+    assert!(document_to_ast(&bad_mode).is_err());
+
+    let empty_formula = parse_json(
+        r#"{"contractVersion":"1.0","formula":"","mode":"A1","ast":{"type":"name","range":{"start":0,"end":0},"name":"x"}}"#,
+    )
+    .unwrap();
+    assert!(document_to_ast(&empty_formula).is_err());
+}
+
+#[test]
+fn document_rejects_ranges_outside_formula_or_non_boundaries() {
+    let outside = parse_json(
+        r#"{"contractVersion":"1.0","formula":"A1","mode":"A1","ast":{"type":"name","range":{"start":0,"end":3},"name":"x"}}"#,
+    )
+    .unwrap();
+    assert!(document_to_ast(&outside).is_err());
+
+    let not_boundary = parse_json(
+        r#"{"contractVersion":"1.0","formula":"😀","mode":"A1","ast":{"type":"name","range":{"start":2,"end":4},"name":"x"}}"#,
+    )
+    .unwrap();
+    assert!(document_to_ast(&not_boundary).is_err());
+}
+
+#[test]
+fn ast_json_depth_limit_rejects_deep_programmatic_value() {
+    fn leaf() -> closedxml_parser::json::JsonValue {
+        closedxml_parser::json::JsonValue::object(vec![
+            (
+                "type",
+                closedxml_parser::json::JsonValue::String("value".into()),
+            ),
+            (
+                "range",
+                closedxml_parser::json::JsonValue::object(vec![
+                    ("start", closedxml_parser::json::JsonValue::Number(0.0)),
+                    ("end", closedxml_parser::json::JsonValue::Number(1.0)),
+                ]),
+            ),
+            (
+                "valueType",
+                closedxml_parser::json::JsonValue::String("number".into()),
+            ),
+            ("value", closedxml_parser::json::JsonValue::Number(1.0)),
+        ])
+    }
+
+    let mut value = leaf();
+    for _ in 0..600 {
+        value = closedxml_parser::json::JsonValue::object(vec![
+            (
+                "type",
+                closedxml_parser::json::JsonValue::String("binary".into()),
+            ),
+            (
+                "range",
+                closedxml_parser::json::JsonValue::object(vec![
+                    ("start", closedxml_parser::json::JsonValue::Number(0.0)),
+                    ("end", closedxml_parser::json::JsonValue::Number(1.0)),
+                ]),
+            ),
+            (
+                "operator",
+                closedxml_parser::json::JsonValue::String("add".into()),
+            ),
+            ("left", value),
+            ("right", leaf()),
+        ]);
+    }
+
+    let error = json_to_ast(&value).unwrap_err();
+    assert_eq!(error.code().as_str(), "nesting_too_deep");
+    assert!(json_to_ast_with_limit(&value, 2).is_err());
+
+    // The iterative deserializer can handle a raised limit without stack overflow.
+    let deep = json_to_ast_with_limit(&value, 600).unwrap();
+    assert_eq!(deep.type_name(), "binary");
 }
 
 #[test]

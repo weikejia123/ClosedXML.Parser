@@ -24,6 +24,7 @@ fn main() {
         match args[i].as_str() {
             "--tokens" => mode = "tokens".to_string(),
             "--compact" => mode = "compact".to_string(),
+            "--semantic" => mode = "semantic".to_string(),
             "--convert" => {
                 mode = "convert".to_string();
                 i += 1;
@@ -132,6 +133,9 @@ fn main() {
                         fields.push(("ok", JsonValue::Bool(true)));
                         fields.push(("display", JsonValue::String(node.display(style))));
                         fields.push(("tree", JsonValue::String(compact(&node, style))));
+                        if mode == "semantic" {
+                            fields.push(("semantic", semantic_json(&node, style)));
+                        }
                     }
                     Err(e) => {
                         fields.push(("ok", JsonValue::Bool(false)));
@@ -173,5 +177,248 @@ fn compact(node: &AstNode, style: ReferenceStyle) -> String {
             node.display(style),
             children.join(",")
         )
+    }
+}
+
+fn semantic_json(node: &AstNode, style: ReferenceStyle) -> JsonValue {
+    let mut fields: Vec<(String, JsonValue)> = vec![
+        (
+            "type".to_string(),
+            JsonValue::String(node.type_name().to_string()),
+        ),
+        (
+            "display".to_string(),
+            JsonValue::String(node.display(style)),
+        ),
+        (
+            "children".to_string(),
+            JsonValue::Array(
+                node.children()
+                    .iter()
+                    .map(|child| semantic_json(child, style))
+                    .collect(),
+            ),
+        ),
+    ];
+
+    match &node.kind {
+        closedxml_parser::ast::NodeKind::Value(value) => {
+            fields.push((
+                "valueType".to_string(),
+                JsonValue::String(value.text_type().to_string()),
+            ));
+            fields.push(("value".to_string(), scalar_json(value)));
+        }
+        closedxml_parser::ast::NodeKind::Array {
+            rows,
+            columns,
+            elements,
+        } => {
+            fields.push(("rows".to_string(), JsonValue::Number(*rows as f64)));
+            fields.push(("columns".to_string(), JsonValue::Number(*columns as f64)));
+            fields.push((
+                "elements".to_string(),
+                JsonValue::Array(elements.iter().map(scalar_object_json).collect()),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::Reference(reference) => {
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::SheetReference { sheet, reference } => {
+            fields.push(("sheet".to_string(), JsonValue::String(sheet.clone())));
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::BangReference(reference) => {
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::Reference3D {
+            first_sheet,
+            last_sheet,
+            reference,
+        } => {
+            fields.push((
+                "firstSheet".to_string(),
+                JsonValue::String(first_sheet.clone()),
+            ));
+            fields.push((
+                "lastSheet".to_string(),
+                JsonValue::String(last_sheet.clone()),
+            ));
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::ExternalSheetReference {
+            workbook_index,
+            sheet,
+            reference,
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push(("sheet".to_string(), JsonValue::String(sheet.clone())));
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::ExternalReference3D {
+            workbook_index,
+            first_sheet,
+            last_sheet,
+            reference,
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push((
+                "firstSheet".to_string(),
+                JsonValue::String(first_sheet.clone()),
+            ));
+            fields.push((
+                "lastSheet".to_string(),
+                JsonValue::String(last_sheet.clone()),
+            ));
+            fields.push((
+                "area".to_string(),
+                closedxml_parser::json::area_to_json(*reference),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::Function { sheet, name, .. } => {
+            fields.push(("sheet".to_string(), option_string_json(sheet)));
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::ExternalFunction {
+            workbook_index,
+            sheet,
+            name,
+            ..
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push(("sheet".to_string(), option_string_json(sheet)));
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::CellFunction { cell, .. } => {
+            fields.push((
+                "cell".to_string(),
+                closedxml_parser::json::rowcol_to_json(*cell),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::StructureReference {
+            table,
+            area,
+            first_column,
+            last_column,
+        } => {
+            fields.push(("table".to_string(), option_string_json(table)));
+            fields.push((
+                "area".to_string(),
+                JsonValue::object(vec![("flags", JsonValue::Number(area.0 as f64))]),
+            ));
+            fields.push(("firstColumn".to_string(), option_string_json(first_column)));
+            fields.push(("lastColumn".to_string(), option_string_json(last_column)));
+        }
+        closedxml_parser::ast::NodeKind::ExternalStructureReference {
+            workbook_index,
+            table,
+            area,
+            first_column,
+            last_column,
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push(("table".to_string(), JsonValue::String(table.clone())));
+            fields.push((
+                "area".to_string(),
+                JsonValue::object(vec![("flags", JsonValue::Number(area.0 as f64))]),
+            ));
+            fields.push(("firstColumn".to_string(), option_string_json(first_column)));
+            fields.push(("lastColumn".to_string(), option_string_json(last_column)));
+        }
+        closedxml_parser::ast::NodeKind::Name(name)
+        | closedxml_parser::ast::NodeKind::BangName(name) => {
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::SheetName { sheet, name } => {
+            fields.push(("sheet".to_string(), JsonValue::String(sheet.clone())));
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::ExternalName {
+            workbook_index,
+            name,
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::ExternalSheetName {
+            workbook_index,
+            sheet,
+            name,
+        } => {
+            fields.push((
+                "workbookIndex".to_string(),
+                JsonValue::Number(*workbook_index as f64),
+            ));
+            fields.push(("sheet".to_string(), JsonValue::String(sheet.clone())));
+            fields.push(("name".to_string(), JsonValue::String(name.clone())));
+        }
+        closedxml_parser::ast::NodeKind::Binary { operation, .. } => {
+            fields.push((
+                "operator".to_string(),
+                JsonValue::String(operation.json_name().to_string()),
+            ));
+        }
+        closedxml_parser::ast::NodeKind::Unary { operation, .. } => {
+            fields.push((
+                "operator".to_string(),
+                JsonValue::String(operation.json_name().to_string()),
+            ));
+        }
+    }
+
+    JsonValue::Object(fields)
+}
+
+fn scalar_json(value: &closedxml_parser::ast::ScalarValue) -> JsonValue {
+    match value {
+        closedxml_parser::ast::ScalarValue::Blank => JsonValue::Null,
+        closedxml_parser::ast::ScalarValue::Logical(v) => JsonValue::Bool(*v),
+        closedxml_parser::ast::ScalarValue::Number(v) => JsonValue::Number(*v),
+        closedxml_parser::ast::ScalarValue::Text(v) => JsonValue::String(v.clone()),
+        closedxml_parser::ast::ScalarValue::Error(v) => JsonValue::String(v.clone()),
+    }
+}
+
+fn scalar_object_json(value: &closedxml_parser::ast::ScalarValue) -> JsonValue {
+    JsonValue::object(vec![
+        ("type", JsonValue::String(value.text_type().to_string())),
+        ("value", scalar_json(value)),
+    ])
+}
+
+fn option_string_json(value: &Option<String>) -> JsonValue {
+    match value {
+        Some(s) => JsonValue::String(s.clone()),
+        None => JsonValue::Null,
     }
 }

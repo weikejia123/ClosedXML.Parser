@@ -1,6 +1,10 @@
 # AST JSON data contract
 
-Formal schema: `docs/ast-json-schema.json` (JSON Schema Draft 2020-12).
+Formal schemas:
+
+* `docs/ast-json-schema.json` — one AST node (JSON Schema Draft 2020-12)
+* `docs/ast-document-schema.json` — document envelope with formula/mode
+
 Machine-readable version: `closedxml_parser::CONTRACT_VERSION` (`"1.0"`).
 
 Version: `1.0` (field names and types below are stable; additive fields may be
@@ -175,6 +179,9 @@ Formula: `Sheet!$A$1:$B$2`
 It rejects unknown node types, missing fields, inconsistent array dimensions,
 reversed ranges, and invalid axis/area combinations with `ErrorCode::JsonError`.
 Empty function argument lists are serialized as `[]`, never `null`.
+The deserializer is iterative and has an explicit depth limit
+(`json_to_ast_with_limit`), so deeply nested programmatic `JsonValue` input
+cannot exhaust the stack.
 
 `ast_document_json(node, formula, style)` emits a versioned envelope:
 
@@ -187,8 +194,10 @@ Empty function argument lists are serialized as `[]`, never `null`.
 }
 ```
 
-`document_to_ast(document)` checks the contract version and deserializes the
-`ast` field. Round-trip tests cover all node types, including R1C1 mode.
+`document_to_ast(document)` requires `contractVersion`, `formula`, `mode` and
+`ast`; it checks the version and mode, rejects an empty formula, validates that
+every AST range is within the formula and on a UTF-8 character boundary, then
+deserializes the AST. Round-trip tests cover all node types, including R1C1.
 
 ## Error diagnostics
 

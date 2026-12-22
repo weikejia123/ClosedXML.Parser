@@ -81,8 +81,9 @@ The migrated datasets are external corpora. Additional independent tests:
 
 ## Current totals
 
-102 integration tests pass on macOS arm64 and Linux x86_64. The counts by file
-are recorded in `docs/build-verification.md`.
+118 integration tests pass on macOS arm64. The counts by file are recorded in
+`docs/test-report.md`; Linux verification is deferred to the target environment
+for this phase.
 
 Expected values in these tests come from upstream test data or manually
 constructed grammar expectations, not from the Rust parser itself.

@@ -40,28 +40,109 @@ pub fn ast_document_json(node: &AstNode, formula: &str, style: ReferenceStyle) -
 
 /// Read the `ast` field from a document produced by `ast_document_json`.
 pub fn document_to_ast(document: &JsonValue) -> Result<AstNode, ParseError> {
-    if let Some(version) = document.get("contractVersion") {
-        let version = version
-            .as_str()
-            .ok_or_else(|| json_error("contractVersion must be a string."))?;
-        if version != CONTRACT_VERSION {
-            return Err(json_error(format!(
-                "Unsupported AST contract version '{}' (expected '{}').",
-                version, CONTRACT_VERSION
-            )));
-        }
+    let obj = expect_object(document, "AST document")?;
+    let version = required_str(obj, "contractVersion")?;
+    if version != CONTRACT_VERSION {
+        return Err(json_error(format!(
+            "Unsupported AST contract version '{}' (expected '{}').",
+            version, CONTRACT_VERSION
+        )));
     }
-    let ast = document
-        .get("ast")
-        .ok_or_else(|| json_error("Document has no 'ast' field."))?;
-    json_to_ast(ast)
+    let formula = required_str(obj, "formula")?;
+    if formula.is_empty() {
+        return Err(json_error("Document formula must not be empty."));
+    }
+    let mode = required_str(obj, "mode")?;
+    if mode != "A1" && mode != "R1C1" {
+        return Err(json_error(format!(
+            "Unknown document mode '{}'; expected 'A1' or 'R1C1'.",
+            mode
+        )));
+    }
+    let ast = json_to_ast(required(obj, "ast")?);
+    let ast = ast?;
+    validate_ast_ranges(&ast, formula)?;
+    Ok(ast)
 }
 
 /// Deserialize one AST node from the stable JSON contract.
 pub fn json_to_ast(value: &JsonValue) -> Result<AstNode, ParseError> {
+    json_to_ast_with_limit(value, 512)
+}
+
+/// Deserialize one AST node with an explicit recursion-depth limit.
+pub fn json_to_ast_with_limit(value: &JsonValue, max_depth: usize) -> Result<AstNode, ParseError> {
+    enum Task<'a> {
+        Enter(&'a JsonValue, usize),
+        Exit(ParseFrame<'a>),
+    }
+
+    let mut tasks: Vec<Task<'_>> = vec![Task::Enter(value, 0)];
+    let mut results: Vec<AstNode> = Vec::new();
+
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Enter(value, depth) => {
+                if depth > max_depth {
+                    return Err(ParseError::with_code(
+                        ErrorCode::NestingTooDeep,
+                        format!(
+                            "AST JSON depth {} exceeds the configured maximum {}.",
+                            depth, max_depth
+                        ),
+                    ));
+                }
+                let frame = parse_frame(value)?;
+                let children = frame.children.clone();
+                tasks.push(Task::Exit(frame));
+                for child in children.iter().rev() {
+                    tasks.push(Task::Enter(child, depth + 1));
+                }
+            }
+            Task::Exit(mut frame) => {
+                for (slot, _start, count) in frame.groups.iter().rev() {
+                    let mut values = Vec::with_capacity(*count);
+                    for _ in 0..*count {
+                        values.push(results.pop().expect("parsed child result"));
+                    }
+                    values.reverse();
+                    attach_parsed_children(&mut frame.kind, *slot, values);
+                }
+                results.push(AstNode::new(frame.range, frame.kind));
+            }
+        }
+    }
+
+    results
+        .pop()
+        .ok_or_else(|| json_error("AST JSON produced no root node."))
+}
+
+#[derive(Debug, Clone, Copy)]
+enum ParseChildSlot {
+    Left,
+    Right,
+    Operand,
+    Arguments,
+}
+
+struct ParseFrame<'a> {
+    range: SymbolRange,
+    kind: NodeKind,
+    children: Vec<&'a JsonValue>,
+    groups: Vec<(ParseChildSlot, usize, usize)>,
+}
+
+fn placeholder_json_node() -> AstNode {
+    AstNode::new(SymbolRange::default(), NodeKind::Name(String::new()))
+}
+
+fn parse_frame(value: &JsonValue) -> Result<ParseFrame<'_>, ParseError> {
     let obj = expect_object(value, "AST node")?;
     let type_name = required_str(obj, "type")?;
     let range = parse_range(required(obj, "range")?)?;
+    let mut children: Vec<&JsonValue> = Vec::new();
+    let mut groups: Vec<(ParseChildSlot, usize, usize)> = Vec::new();
 
     let kind = match type_name {
         "value" => {
@@ -151,21 +232,54 @@ pub fn json_to_ast(value: &JsonValue) -> Result<AstNode, ParseError> {
             last_sheet: required_str(obj, "lastSheet")?.to_string(),
             reference: parse_area(required(obj, "area")?)?,
         },
-        "function" => NodeKind::Function {
-            sheet: optional_str(obj, "sheet")?.map(|s| s.to_string()),
-            name: required_str(obj, "name")?.to_string(),
-            arguments: parse_nodes(required(obj, "arguments")?)?,
-        },
-        "externalFunction" => NodeKind::ExternalFunction {
-            workbook_index: required_i32(obj, "workbookIndex")?,
-            sheet: optional_str(obj, "sheet")?.map(|s| s.to_string()),
-            name: required_str(obj, "name")?.to_string(),
-            arguments: parse_nodes(required(obj, "arguments")?)?,
-        },
-        "cellFunction" => NodeKind::CellFunction {
-            cell: parse_rowcol(required(obj, "cell")?)?,
-            arguments: parse_nodes(required(obj, "arguments")?)?,
-        },
+        "function" => {
+            let arguments = required(obj, "arguments")?
+                .as_array()
+                .ok_or_else(|| json_error("Arguments must be a JSON array."))?;
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ParseChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::Function {
+                sheet: optional_str(obj, "sheet")?.map(|s| s.to_string()),
+                name: required_str(obj, "name")?.to_string(),
+                arguments: Vec::new(),
+            }
+        }
+        "externalFunction" => {
+            let arguments = required(obj, "arguments")?
+                .as_array()
+                .ok_or_else(|| json_error("Arguments must be a JSON array."))?;
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ParseChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::ExternalFunction {
+                workbook_index: required_i32(obj, "workbookIndex")?,
+                sheet: optional_str(obj, "sheet")?.map(|s| s.to_string()),
+                name: required_str(obj, "name")?.to_string(),
+                arguments: Vec::new(),
+            }
+        }
+        "cellFunction" => {
+            let arguments = required(obj, "arguments")?
+                .as_array()
+                .ok_or_else(|| json_error("Arguments must be a JSON array."))?;
+            for argument in arguments {
+                children.push(argument);
+            }
+            if !arguments.is_empty() {
+                groups.push((ParseChildSlot::Arguments, 0, arguments.len()));
+            }
+            NodeKind::CellFunction {
+                cell: parse_rowcol(required(obj, "cell")?)?,
+                arguments: Vec::new(),
+            }
+        }
         "structureReference" => NodeKind::StructureReference {
             table: optional_str(obj, "table")?.map(|s| s.to_string()),
             area: parse_structured_area(required(obj, "area")?)?,
@@ -194,19 +308,57 @@ pub fn json_to_ast(value: &JsonValue) -> Result<AstNode, ParseError> {
             sheet: required_str(obj, "sheet")?.to_string(),
             name: required_str(obj, "name")?.to_string(),
         },
-        "binary" => NodeKind::Binary {
-            operation: parse_binary_operation(required_str(obj, "operator")?)?,
-            left: Box::new(json_to_ast(required(obj, "left")?)?),
-            right: Box::new(json_to_ast(required(obj, "right")?)?),
-        },
-        "unary" => NodeKind::Unary {
-            operation: parse_unary_operation(required_str(obj, "operator")?)?,
-            operand: Box::new(json_to_ast(required(obj, "operand")?)?),
-        },
+        "binary" => {
+            children.push(required(obj, "left")?);
+            children.push(required(obj, "right")?);
+            groups.push((ParseChildSlot::Left, 0, 1));
+            groups.push((ParseChildSlot::Right, 1, 1));
+            NodeKind::Binary {
+                operation: parse_binary_operation(required_str(obj, "operator")?)?,
+                left: Box::new(placeholder_json_node()),
+                right: Box::new(placeholder_json_node()),
+            }
+        }
+        "unary" => {
+            children.push(required(obj, "operand")?);
+            groups.push((ParseChildSlot::Operand, 0, 1));
+            NodeKind::Unary {
+                operation: parse_unary_operation(required_str(obj, "operator")?)?,
+                operand: Box::new(placeholder_json_node()),
+            }
+        }
         other => return Err(json_error(format!("Unknown AST node type '{}'.", other))),
     };
 
-    Ok(AstNode::new(range, kind))
+    Ok(ParseFrame {
+        range,
+        kind,
+        children,
+        groups,
+    })
+}
+
+fn attach_parsed_children(kind: &mut NodeKind, slot: ParseChildSlot, mut values: Vec<AstNode>) {
+    match (slot, kind) {
+        (ParseChildSlot::Left, NodeKind::Binary { left, .. }) => {
+            *left = Box::new(values.pop().expect("left child"));
+        }
+        (ParseChildSlot::Right, NodeKind::Binary { right, .. }) => {
+            *right = Box::new(values.pop().expect("right child"));
+        }
+        (ParseChildSlot::Operand, NodeKind::Unary { operand, .. }) => {
+            *operand = Box::new(values.pop().expect("operand"));
+        }
+        (
+            ParseChildSlot::Arguments,
+            NodeKind::Function { arguments, .. }
+            | NodeKind::ExternalFunction { arguments, .. }
+            | NodeKind::CellFunction { arguments, .. },
+        ) => {
+            *arguments = values;
+        }
+        _ => {}
+    }
 }
 
 fn json_error(message: impl Into<String>) -> ParseError {
@@ -378,15 +530,31 @@ fn parse_scalar_object(value: &JsonValue) -> Result<ScalarValue, ParseError> {
     }
 }
 
-fn parse_nodes(value: &JsonValue) -> Result<Vec<AstNode>, ParseError> {
-    let values = value
-        .as_array()
-        .ok_or_else(|| json_error("Arguments must be a JSON array."))?;
-    let mut nodes = Vec::with_capacity(values.len());
-    for value in values {
-        nodes.push(json_to_ast(value)?);
+fn validate_ast_ranges(root: &AstNode, formula: &str) -> Result<(), ParseError> {
+    let mut stack: Vec<&AstNode> = vec![root];
+    while let Some(node) = stack.pop() {
+        let range = node.range;
+        if range.start > range.end {
+            return Err(json_error("AST node range end must not be before start."));
+        }
+        if range.end > formula.len() {
+            return Err(json_error(format!(
+                "AST node range {}..{} is outside the formula length {}.",
+                range.start,
+                range.end,
+                formula.len()
+            )));
+        }
+        if !formula.is_char_boundary(range.start) || !formula.is_char_boundary(range.end) {
+            return Err(json_error(
+                "AST node range must fall on UTF-8 character boundaries.",
+            ));
+        }
+        for child in node.children() {
+            stack.push(child);
+        }
     }
-    Ok(nodes)
+    Ok(())
 }
 
 fn parse_binary_operation(name: &str) -> Result<BinaryOperation, ParseError> {

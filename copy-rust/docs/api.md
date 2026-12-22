@@ -27,9 +27,10 @@ pub struct ParseOptions {
 }
 ```
 
-`ParseOptions::excel_safe()` sets 8192 bytes, 64 nesting entries, 16384 tokens
-and 8192 array cells. Limit failures return typed `ParseError` values with
-stable codes, not panics.
+`ParseOptions::excel_safe()` (alias `resource_safe()`) sets 8192 bytes, 64
+nesting entries, 16384 tokens and 8192 array cells. It is a **resource-safety
+policy**, not an Excel legality oracle. Limit failures return typed `ParseError`
+values with stable codes, not panics.
 
 The factory trait is the upstream `IAstFactory` equivalent:
 
@@ -129,17 +130,22 @@ parse_json_with_limit(text, max_depth) -> Result<JsonValue, String>
 encode_json(value, pretty) -> String
 ```
 
-Contract: `docs/ast-json-contract.md`; schema: `docs/ast-json-schema.json`.
+Contract: `docs/ast-json-contract.md`; node schema: `docs/ast-json-schema.json`;
+document schema: `docs/ast-document-schema.json`.
 
 ```rust
 CONTRACT_VERSION: &str = "1.0"
 json_to_ast(value) -> Result<AstNode, ParseError>
+json_to_ast_with_limit(value, max_depth) -> Result<AstNode, ParseError>
 ast_document_json(node, formula, style) -> JsonValue
 document_to_ast(document) -> Result<AstNode, ParseError>
 ```
 
 Deserialization validates the payload and rejects malformed node types,
-dimensions, ranges and fields. Round-trip tests cover all node types.
+dimensions, ranges and fields. It is iterative and enforces a depth limit.
+`document_to_ast` requires `contractVersion`, `formula`, `mode` and `ast`, and
+validates every AST range against the formula and UTF-8 character boundaries.
+Round-trip tests cover all node types.
 
 ## Positions and references
 
@@ -155,7 +161,12 @@ extract_references(&AstNode) -> Vec<ExtractedReference>
 
 `SourcePosition` carries byte, UTF-16, 1-based line, UTF-16 column and byte
 column. `ExtractedReference` classifies occurrences as `Static`, `Contextual`
-or `Dynamic` and reports sheet/workbook/table/name metadata.
+or `Dynamic`, assigns a `ReferenceRole` (`Direct`, `DynamicArgument`,
+`DynamicTarget`), and reports sheet/firstSheet/lastSheet/workbook/table/name/
+cell metadata plus `dynamicParent` for `INDIRECT`/`OFFSET` arguments.
+
+`AstNode::clone` and `AstNode::PartialEq` are iterative; deep-tree clone/equality
+no longer rely on recursion.
 
 ## Errors
 
@@ -186,3 +197,7 @@ closedxml-formula --version
 
 Structured results go to stdout; diagnostics go to stderr. In JSONL batch mode,
 a parse failure is reported as a JSON object and later formulas continue.
+
+Invalid CLI arguments (unknown option, missing value, invalid `--mode`/`--to`,
+non-integer limit/row/col, extra positional argument) are rejected with exit
+status 2 rather than silently ignored.

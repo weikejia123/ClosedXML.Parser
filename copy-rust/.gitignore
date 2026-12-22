@@ -1,5 +1,6 @@
 /target/
 /dist/
+.DS_Store
 /tools/csharp-reference/bin/
 /tools/csharp-reference/obj/
 __pycache__/

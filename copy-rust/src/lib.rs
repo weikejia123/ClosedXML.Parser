@@ -33,7 +33,9 @@ pub mod token_parser;
 pub mod visitor;
 
 pub use ast::{AstNode, BinaryOperation, NodeKind, ScalarValue, SymbolRange, UnaryOperation};
-pub use contract::{ast_document_json, document_to_ast, json_to_ast, CONTRACT_VERSION};
+pub use contract::{
+    ast_document_json, document_to_ast, json_to_ast, json_to_ast_with_limit, CONTRACT_VERSION,
+};
 pub use converter::FormulaConverter;
 pub use error::{ErrorCode, ParseError, ReferenceError};
 pub use factory::{AstFactory, AstFactoryImpl};
@@ -46,7 +48,7 @@ pub use position::{PositionMapper, SourcePosition};
 pub use reference::{
     ReferenceArea, ReferenceAxisType, ReferenceStyle, RowCol, StructuredReferenceArea,
 };
-pub use references::{extract_references, ExtractedReference, ReferenceKind};
+pub use references::{extract_references, ExtractedReference, ReferenceKind, ReferenceRole};
 pub use token_parser::ReferenceParser;
 pub use visitor::{CopyVisitor, ModContext, RefModHooks, RefModVisitor, TransformedSymbol};
 

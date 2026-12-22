@@ -123,6 +123,49 @@ def compare_parse(formulas: Path) -> tuple[int, int, list[str]]:
     return len(cs), len(rs), diffs
 
 
+def compare_semantic(formulas: Path, chunk_size: int = 20_000) -> tuple[int, int, list[str]]:
+    lines = [
+        line for line in formulas.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+    total_cs = 0
+    total_rs = 0
+    diffs = []
+    for start in range(0, len(lines), chunk_size):
+        chunk = lines[start : start + chunk_size]
+        chunk_path = formulas.parent / f"_semantic_chunk_{start}.txt"
+        chunk_path.write_text("\n".join(chunk) + "\n", encoding="utf-8")
+        try:
+            cs = run_csharp(["--semantic"], chunk_path)
+            rs = run_rust(["--semantic"], chunk_path)
+        finally:
+            chunk_path.unlink(missing_ok=True)
+
+        total_cs += len(cs)
+        total_rs += len(rs)
+        if len(cs) != len(rs):
+            diffs.append(
+                f"chunk {start}: line count differs: C#={len(cs)} Rust={len(rs)}"
+            )
+            continue
+        for offset, (c, r) in enumerate(zip(cs, rs)):
+            line_no = start + offset + 1
+            if c.get("formula") != r.get("formula"):
+                diffs.append(f"line {line_no}: formula differs")
+                continue
+            if c.get("ok") != r.get("ok"):
+                diffs.append(
+                    f"line {line_no}: status C#={c.get('ok')} Rust={r.get('ok')} for {c['formula']} | C#: {c.get('error')} | Rust: {r.get('error')}"
+                )
+                continue
+            if c.get("ok") and c.get("semantic") != r.get("semantic"):
+                diffs.append(
+                    f"line {line_no}: semantic differs for {c['formula']} | C#={json.dumps(c.get('semantic'), sort_keys=True)} | Rust={json.dumps(r.get('semantic'), sort_keys=True)}"
+                )
+            if len(diffs) > 30:
+                return total_cs, total_rs, diffs
+    return total_cs, total_rs, diffs
+
+
 def normalize_tree(tree: str) -> str:
     # Lower-case the leading type token before '['.
     out = []
@@ -171,7 +214,7 @@ def main() -> None:
         raise SystemExit(2)
     global MODE
     formulas = Path(args[0])
-    checks = [a for a in args[1:] if a in ("--tokens", "--parse", "--convert")]
+    checks = [a for a in args[1:] if a in ("--tokens", "--parse", "--semantic", "--convert")]
     if "--mode" in args:
         MODE = args[args.index("--mode") + 1]
     if not checks:
@@ -184,6 +227,9 @@ def main() -> None:
     if "--parse" in checks:
         n, m, diffs = compare_parse(formulas)
         output.append({"check": "parse", "csharp": n, "rust": m, "diff_count": len(diffs), "diffs": diffs})
+    if "--semantic" in checks:
+        n, m, diffs = compare_semantic(formulas)
+        output.append({"check": "semantic", "csharp": n, "rust": m, "diff_count": len(diffs), "diffs": diffs})
     if "--convert" in checks:
         n, m, diffs = compare_convert(formulas)
         output.append({"check": "convert", "csharp": n, "rust": m, "diff_count": len(diffs), "diffs": diffs})
