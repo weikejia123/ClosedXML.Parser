@@ -37,7 +37,7 @@ These are registered independently, not hidden:
 ## Repository state
 
 * Commits: `ca1ef59`, `70b58d2`, `c53b72e`, `46ffca2` (phase 2), `ac816b2` /
-  `f65cacc` (1.0.0 release), plus 1.0.1 release commit (see `STATE.md`)
+  `f65cacc` (1.0.0 release), `a161318` (1.0.1 code)
 * Branch: `wkj-001-20261222-init`
 * Release tags: `v1.0.0` (prior) and `v1.0.1` (current Rust port; upstream C#
   tag `1.0.0` is separate)

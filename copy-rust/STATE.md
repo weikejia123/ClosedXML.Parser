@@ -39,7 +39,7 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 | Semantic differential comparison | done: 0 differences on Enron/Euses/Contributions, R1C1, curated and conversion samples |
 | Local macOS build/test | done: `cargo test`, `cargo build --release --offline`, 118 tests |
 | Linux x86_64 build/package | verified in the prior release phase; deferred in this phase |
-| Git commit/push | 1.0.1 release commit pending at this line; see section 8 |
+| Git commit/push | 1.0.1 code commit `a161318`; release docs commit pending; see section 8 |
 
 ## 3. Verified facts
 
@@ -86,7 +86,7 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 * `ParseOptions::excel_safe()` / `resource_safe()` is a resource-safety policy,
   not an Excel legality oracle.
 * CLI invalid arguments exit 2 instead of being silently ignored.
-* Release version: crate `1.0.1`; tag `v1.0.1` (pending commit/push).
+* Release version: crate `1.0.1`; tag `v1.0.1`.
 * Source package: `dist/closedxml-parser-1.0.1-src.tar.gz` (generated after the
   final commit).
 
@@ -156,9 +156,10 @@ When resuming:
 * Phase-2 code commits: `46ffca2`, `45eeb36`; documentation commits:
   `e043130`, `dbd9053`.
 * Prior release commits: `ac816b2`, `f65cacc`.
-* 1.0.1 release commit: pending at this line.
+* 1.0.1 code commit: `a161318`; release documentation commit is created after
+  this line.
 * Branch: `wkj-001-20261222-init`.
 * Fork remote: `gitea`; push target for GitHub is `origin` (fork). Upstream is
   never pushed.
-* Tags: `phase2-quality-baseline`, `v1.0.0`; `v1.0.1` is created after the
-  release commit.
+* Tags: `phase2-quality-baseline`, `v1.0.0`; `v1.0.1` points to the 1.0.1
+  release documentation commit.
