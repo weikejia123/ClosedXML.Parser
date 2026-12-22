@@ -22,8 +22,14 @@ pub fn parse_r1c1_default(formula: &str) -> Result<AstNode, ParseError>;
 pub struct ParseOptions {
     pub max_depth: usize,          // default 128 internal recursion entries
     pub max_input_len: Option<usize>, // default None (unlimited)
+    pub max_tokens: Option<usize>,    // default None (unlimited)
+    pub max_array_cells: Option<usize>, // default None (unlimited)
 }
 ```
+
+`ParseOptions::excel_safe()` sets 8192 bytes, 64 nesting entries, 16384 tokens
+and 8192 array cells. Limit failures return typed `ParseError` values with
+stable codes, not panics.
 
 The factory trait is the upstream `IAstFactory` equivalent:
 
@@ -119,11 +125,49 @@ matching upstream's `ArgumentException` failure status.
 ast_to_json(node) -> JsonValue
 ast_to_json_pretty(node) -> String
 parse_json(text) -> Result<JsonValue, String>
+parse_json_with_limit(text, max_depth) -> Result<JsonValue, String>
 encode_json(value, pretty) -> String
 ```
 
-Contract: `docs/ast-json-contract.md`. No AST JSON deserialization (upstream
-also does not support it).
+Contract: `docs/ast-json-contract.md`; schema: `docs/ast-json-schema.json`.
+
+```rust
+CONTRACT_VERSION: &str = "1.0"
+json_to_ast(value) -> Result<AstNode, ParseError>
+ast_document_json(node, formula, style) -> JsonValue
+document_to_ast(document) -> Result<AstNode, ParseError>
+```
+
+Deserialization validates the payload and rejects malformed node types,
+dimensions, ranges and fields. Round-trip tests cover all node types.
+
+## Positions and references
+
+```rust
+PositionMapper::new(formula)
+PositionMapper::to_utf16(byte) -> Option<usize>
+PositionMapper::to_byte(utf16) -> Option<usize>
+PositionMapper::position(byte) -> Option<SourcePosition>
+PositionMapper::range_to_utf16(start, end) -> Option<(usize, usize)>
+
+extract_references(&AstNode) -> Vec<ExtractedReference>
+```
+
+`SourcePosition` carries byte, UTF-16, 1-based line, UTF-16 column and byte
+column. `ExtractedReference` classifies occurrences as `Static`, `Contextual`
+or `Dynamic` and reports sheet/workbook/table/name metadata.
+
+## Errors
+
+```rust
+pub enum ErrorCode { ParseError, EmptyFormula, InputTooLong, ... }
+ParseError::code() -> ErrorCode
+ParseError::message() -> &str
+ParseError::position() -> Option<usize>  // UTF-8 byte offset
+```
+
+Messages remain diagnostic; codes are stable. CLI JSON error objects emit
+`code`, `position`, and `error`.
 
 ## CLI
 
@@ -132,6 +176,10 @@ closedxml-formula parse <formula> [--mode a1|r1c1] [--json] [--pretty]
 closedxml-formula parse --formula <formula> ...
 closedxml-formula parse --file <path> [--json|--jsonl]
 closedxml-formula parse --file <path> --json-input [--json]
+closedxml-formula parse ... --document
+closedxml-formula parse ... --safe | --max-depth N | --max-input-len N \
+                               --max-tokens N | --max-array-cells N
+closedxml-formula references <formula> [--mode a1|r1c1] [--json]
 closedxml-formula convert <formula> --to a1|r1c1 --row N --col N [--json]
 closedxml-formula --version
 ```

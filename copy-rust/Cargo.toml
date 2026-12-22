@@ -17,7 +17,7 @@ path = "src/lib.rs"
 
 [[bin]]
 name = "closedxml-formula"
-path = "src/bin/closedxml-formula.rs"
+path = "src/cli.rs"
 
 [[bench]]
 name = "parse"

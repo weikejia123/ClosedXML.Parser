@@ -22,15 +22,21 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
 | CopyVisitor / RefModVisitor / converter | done |
 | Pratt alternative parser | done |
 | JSON contract + self-contained JSON parser | done |
-| CLI (single/batch/JSONL/JSON input/convert) | done |
+| Versioned AST contract + validated deserialization | done (phase 2) |
+| UTF-8/UTF-16 position mapping | done (phase 2) |
+| Generic reference extraction | done (phase 2) |
+| Stable error codes | done (phase 2) |
+| Resource safety limits + iterative serialization | done (phase 2) |
+| CLI (single/batch/JSONL/JSON input/convert/references/document) | done |
 | Migrated upstream tests | done (see docs/test-mapping.md) |
 | Dataset regression tests | done |
-| Robustness tests | done |
+| Robustness + safety/contract/reference tests | done (102 integration tests) |
 | Benchmark | done |
 | C# reference adapter | built and runnable (development only) |
 | Differential comparison report | done: zero differences on Enron/Euses/Contributions, R1C1 samples, conversion samples |
-| Standalone copy build verification | done offline from a clean copy; 76 tests pass |
-| Git commit/push | done: `ca1ef59` + `70b58d2`, pushed to `gitea/wkj-001-20261222-init` |
+| Standalone copy build verification | done offline from a clean copy; 102 tests pass |
+| Linux x86_64 build/test/package | done via Docker `rust:1.98-slim`, `--platform linux/amd64`; ELF verified |
+| Git commit/push | phase-2 commit pending at this line; see section 7 |
 
 ## 3. Verified facts so far
 
@@ -53,7 +59,24 @@ Complete, semantically equivalent Rust port of ClosedXML.Parser (MIT) in
   * Euses: ~72.9 ms, 0.816 us/formula
   * conversion: ~3.961 us/conversion
   * long 40001-char formula: 1.946 ms
-* Tests: all 76 Rust integration tests pass (see `cargo test`).
+* Tests: 102 integration tests pass on macOS arm64 and Linux x86_64.
+* Deep serialization defect fixed: a 40,001-character flat formula previously
+  aborted the CLI (exit 134, stack overflow) in `--json`; now it emits a
+  multi-megabyte JSON document. AST JSON conversion, encoding and `JsonValue`
+  drop are iterative; pretty indentation is capped at 32 levels.
+* `ParseOptions` now supports `max_tokens` and `max_array_cells`;
+  `excel_safe()` sets 8192 bytes / 64 depth / 16384 tokens / 8192 array cells.
+* AST contract: `CONTRACT_VERSION = "1.0"`, schema in
+  `docs/ast-json-schema.json`, `json_to_ast`/`document_to_ast` validation,
+  round-trip tests for all node types. Empty argument lists are `[]`.
+* Reference extraction classifies `Static` / `Contextual` / `Dynamic` and
+  exposes sheet/workbook/table/name flags.
+* `PositionMapper` converts UTF-8 byte offsets to UTF-16 and line/column.
+* Pratt parser fixed: EOF required, depth limit added, `Lexer::peek` restored
+  state; retained as an independent subset cross-check, not production default.
+* CLI source moved from ignored `src/bin/` to tracked `src/cli.rs`.
+* Packages: `dist/closedxml-parser-0.1.0-src.tar.gz`,
+  `dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz`, `dist/SHA256SUMS`.
 * C# differential: token streams and normalized AST trees match for all Enron/Euses/Contributions formulas; conversion samples match.
 
 ## 4. Work plan / next steps
@@ -63,11 +86,16 @@ Priority order for the next session:
 1. **Differential comparison (P0)**: DONE — 0 differences for Enron 946,320 formulas (tokens + normalized AST), Euses 89,295, contributions, R1C1 samples, and conversion samples (see docs/diff-report.md).
 2. **Standalone copy verification (P0)**: DONE — clean copy builds offline and all 77 tests pass (see docs/build-verification.md).
 3. **Git hygiene and commit (P0)**: DONE — commits `ca1ef59` and `70b58d2`; only `copy-rust/` changed; pushed to `gitea/wkj-001-20261222-init`.
-4. **Post-comparison fixes (P1)**: address any real semantic differences found;
-   do not relax assertions.
-5. **Final completeness audit (P1)**: re-check upstream API/test mapping,
-   document remaining non-runtime assets and known upstream defects.
-6. **Performance/report refresh (P2)**: rerun benchmark after any parser changes.
+4. **Residual deep-tree utilities (P1)**: `AstNode::clone` and
+   `AstNode::PartialEq` remain recursive; either document/adopt iterative
+   implementations or keep deep-tree consumers on JSON/visitor paths.
+5. **Differential evidence refresh (P2)**: the prior 1.03M-formula comparison is
+   preserved but was not rerun in phase 2 (requires C# adapter/datasets). Re-run
+   when the adapter environment is available.
+6. **Modern Excel corpus (P2)**: original corpora predate some modern syntax;
+   add curated cases for dynamic arrays/spill, LET/LAMBDA, and newer functions.
+7. **Optional platform verification (P2)**: Windows MSVC build if a Windows
+   toolchain is available; macOS arm64 and Linux x86_64 are verified.
 
 ## 5. Key files for continuation
 
@@ -76,12 +104,17 @@ Priority order for the next session:
 * `docs/mapping.md` — upstream → Rust feature matrix
 * `docs/test-mapping.md` — test migration map
 * `docs/ast-json-contract.md` — stable JSON contract
+* `docs/ast-json-schema.json` — formal JSON Schema
+* `docs/quality-review.md` — independent quality review and residual risks
 * `docs/known-issues.md` — quirks/limits
 * `docs/upstream.md` — provenance/hashes/sync strategy
 * `docs/build.md` — build/deploy/offline
-* `docs/diff-report.md` — (to be completed) reference comparison
+* `docs/diff-report.md` — reference comparison (prior 1.03M-formula evidence)
 * `tools/build_generated.py` — DFA/mask generation
 * `tools/convert_dataset.py` — fixture generation
+* `tools/quality.sh` — fmt/test/release quality gate
+* `tools/verify_linux.sh` — Docker Linux x86_64 build/test/smoke
+* `tools/package.sh` — deterministic source + Linux runtime packages
 * `tools/csharp-reference/` — dev-only .NET reference adapter
 * `examples/reference_dump.rs` — dev-only Rust dump for comparison
 * `tests/` — migrated + independent tests
@@ -90,6 +123,8 @@ Priority order for the next session:
 ## 6. Environment notes
 
 * Rust 1.98.0, Cargo 1.98.0 (macOS arm64)
+* Docker 29.8.2; `rust:1.98-slim` used with `--platform linux/amd64` for
+  Linux x86_64 verification.
 * Python 3.14 available
 * `dotnet` is not installed natively; Docker `mcr.microsoft.com/dotnet/sdk:8.0`
   is available and was used to build/run the C# adapter.

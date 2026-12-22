@@ -6,7 +6,7 @@
 //! boundary so hostile/deeply nested input cannot overflow the process stack.
 
 use crate::ast::{BinaryOperation, SymbolRange, UnaryOperation};
-use crate::error::ParseError;
+use crate::error::{ErrorCode, ParseError};
 use crate::factory::{AstFactory, AstFactoryImpl};
 use crate::lexer::tokenize_parser_input;
 use crate::reference::ReferenceArea;
@@ -29,6 +29,8 @@ use crate::token_parser::{
 pub struct ParseOptions {
     pub max_depth: usize,
     pub max_input_len: Option<usize>,
+    pub max_tokens: Option<usize>,
+    pub max_array_cells: Option<usize>,
 }
 
 impl Default for ParseOptions {
@@ -36,6 +38,21 @@ impl Default for ParseOptions {
         Self {
             max_depth: 128,
             max_input_len: None,
+            max_tokens: None,
+            max_array_cells: None,
+        }
+    }
+}
+
+impl ParseOptions {
+    /// A conservative profile aligned with Excel's own formula-length and
+    /// nesting limits, plus a token cap for batch services.
+    pub fn excel_safe() -> Self {
+        Self {
+            max_depth: 64,
+            max_input_len: Some(8192),
+            max_tokens: Some(16384),
+            max_array_cells: Some(8192),
         }
     }
 }
@@ -68,17 +85,32 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
     ) -> Result<Self, ParseError> {
         if let Some(max) = options.max_input_len {
             if formula.len() > max {
-                return Err(ParseError::new(format!(
-                    "Formula length {} exceeds the configured maximum {}.",
-                    formula.len(),
-                    max
-                )));
+                return Err(ParseError::with_code(
+                    ErrorCode::InputTooLong,
+                    format!(
+                        "Formula length {} exceeds the configured maximum {}.",
+                        formula.len(),
+                        max
+                    ),
+                ));
             }
         }
         let tokens = tokenize_parser_input(formula, a1);
-        let first = *tokens
-            .first()
-            .ok_or_else(|| ParseError::new("Token stream is empty."))?;
+        if let Some(max) = options.max_tokens {
+            if tokens.len() > max {
+                return Err(ParseError::with_code(
+                    ErrorCode::TokenLimitExceeded,
+                    format!(
+                        "Token count {} exceeds the configured maximum {}.",
+                        tokens.len(),
+                        max
+                    ),
+                ));
+            }
+        }
+        let first = *tokens.first().ok_or_else(|| {
+            ParseError::with_code(ErrorCode::EmptyFormula, "Token stream is empty.")
+        })?;
         Ok(Self {
             input: formula,
             tokens,
@@ -96,10 +128,14 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
     fn parse(&mut self) -> Result<F::Node, ParseError> {
         let last = *self.tokens.last().expect("token stream has EOF");
         if last.is_error() {
-            return Err(ParseError::new(format!(
-                "Unable to determine token for '{}' at index {}.",
-                self.input, last.start
-            )));
+            return Err(ParseError::at_with_code(
+                ErrorCode::LexicalError,
+                format!(
+                    "Unable to determine token for '{}' at index {}.",
+                    self.input, last.start
+                ),
+                last.start,
+            ));
         }
 
         if self.la == SPACE {
@@ -110,10 +146,14 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
         if self.la != EOF_SYMBOL_ID {
             let parsed_part = &self.input[..self.current.start];
             let rest = &self.input[self.current.start..];
-            return Err(ParseError::new(format!(
+            return Err(ParseError::at_with_code(
+                ErrorCode::TrailingInput,
+                format!(
                 "The formula `{}` wasn't parsed correctly. The expression `{}` was parsed, but the rest `{}` wasn't.",
                 self.input, parsed_part, rest
-            )));
+            ),
+                self.current.start,
+            ));
         }
         Ok(expr.node)
     }
@@ -150,7 +190,12 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
     }
 
     fn error(&self, message: impl AsRef<str>) -> ParseError {
-        ParseError::at(
+        self.error_with_code(ErrorCode::UnexpectedToken, message)
+    }
+
+    fn error_with_code(&self, code: ErrorCode, message: impl AsRef<str>) -> ParseError {
+        ParseError::at_with_code(
+            code,
             format!(
                 "Error at char {} of '{}': {}",
                 self.current.start,
@@ -182,7 +227,8 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
         self.depth += 1;
         if self.depth > self.options.max_depth {
             self.depth -= 1;
-            return Err(ParseError::at(
+            return Err(ParseError::at_with_code(
+                ErrorCode::NestingTooDeep,
                 format!(
                     "Maximum parse depth {} exceeded at char {} of '{}'.",
                     self.options.max_depth, self.current.start, self.input
@@ -965,9 +1011,24 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
             self.consume();
             let next_size = self.constant_list_row(&mut elements)?;
             if next_size != row_size {
-                return Err(self.error("Rows of an array don't have same size."));
+                return Err(self.error_with_code(
+                    ErrorCode::InvalidArray,
+                    "Rows of an array don't have same size.",
+                ));
             }
             height += 1;
+            if let Some(max) = self.options.max_array_cells {
+                if height as usize * row_size as usize > max {
+                    return Err(self.error_with_code(
+                        ErrorCode::InvalidArray,
+                        format!(
+                            "Array cell count {} exceeds the configured maximum {}.",
+                            height as usize * row_size as usize,
+                            max
+                        ),
+                    ));
+                }
+            }
         }
         Ok((elements, height, row_size))
     }
@@ -980,6 +1041,18 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
             self.consume();
             let value = self.array_constant()?;
             elements.push(value);
+            if let Some(max) = self.options.max_array_cells {
+                if elements.len() > max {
+                    return Err(self.error_with_code(
+                        ErrorCode::InvalidArray,
+                        format!(
+                            "Array cell count {} exceeds the configured maximum {}.",
+                            elements.len(),
+                            max
+                        ),
+                    ));
+                }
+            }
         }
         Ok((elements.len() - before) as i32)
     }
@@ -1112,13 +1185,20 @@ impl<'a, F: AstFactory> FormulaParser<'a, F> {
 }
 
 fn parse_number(text: &str) -> Result<f64, ParseError> {
-    text.parse::<f64>()
-        .map_err(|_| ParseError::new(format!("Unable to parse number '{}'.", text)))
+    text.parse::<f64>().map_err(|_| {
+        ParseError::with_code(
+            ErrorCode::InvalidNumber,
+            format!("Unable to parse number '{}'.", text),
+        )
+    })
 }
 
 fn convert_text(token: &str) -> Result<String, ParseError> {
     if token.len() < 2 || !token.starts_with('"') || !token.ends_with('"') {
-        return Err(ParseError::new(format!("Invalid text token '{}'.", token)));
+        return Err(ParseError::with_code(
+            ErrorCode::LexicalError,
+            format!("Invalid text token '{}'.", token),
+        ));
     }
     let inner = &token[1..token.len() - 1];
     if !inner.contains('"') {

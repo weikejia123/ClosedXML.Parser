@@ -17,6 +17,8 @@ fn configured_depth_limit_is_honoured() {
     let options = ParseOptions {
         max_depth: 4,
         max_input_len: None,
+        max_tokens: None,
+        max_array_cells: None,
     };
     let err = parse_a1("((((A1))))", &(), &AstFactoryImpl, options).unwrap_err();
     assert!(err.message().contains("Maximum parse depth 4 exceeded"));
@@ -37,6 +39,8 @@ fn input_length_limit_is_honoured() {
     let options = ParseOptions {
         max_depth: 256,
         max_input_len: Some(4),
+        max_tokens: None,
+        max_array_cells: None,
     };
     let err = parse_a1("SUM(1,2)", &(), &AstFactoryImpl, options).unwrap_err();
     assert!(err.message().contains("exceeds the configured maximum"));

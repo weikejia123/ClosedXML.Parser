@@ -57,6 +57,10 @@ parse status, successful AST structure/display, and conversion result.
 
 ## Notes and limitations
 
+* This comparison was produced in the porting phase. In the phase-2 independent
+  review it was preserved as evidence but **not rerun** (it requires the C#
+  adapter and original corpora). Re-run it before claiming fresh differential
+  coverage.
 * The `!#REF!` conversion status now matches upstream: upstream throws on an empty sheet name; Rust returns an error via a deferred `RefModVisitor` error.
 * Positions/lengths are compared for ASCII formulas. C# uses UTF-16 code units;
   Rust uses UTF-8 bytes, so astral-character positions naturally differ. Symbols

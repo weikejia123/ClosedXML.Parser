@@ -16,6 +16,36 @@ pub enum JsonValue {
     Object(Vec<(String, JsonValue)>),
 }
 
+impl Drop for JsonValue {
+    fn drop(&mut self) {
+        // Deep AST JSON trees can be tens of thousands of levels deep.  Drain
+        // them iteratively instead of relying on recursive drop glue.  Values
+        // are `forget`ed after their children are taken: dropping them here
+        // would re-enter this `Drop` implementation.
+        let mut value = std::mem::replace(self, JsonValue::Null);
+        let mut stack: Vec<JsonValue> = Vec::new();
+        drain_children(&mut value, &mut stack);
+        std::mem::forget(value);
+        while let Some(mut child) = stack.pop() {
+            drain_children(&mut child, &mut stack);
+            std::mem::forget(child);
+        }
+    }
+}
+
+fn drain_children(value: &mut JsonValue, stack: &mut Vec<JsonValue>) {
+    match value {
+        JsonValue::Array(items) => stack.extend(std::mem::take(items)),
+        JsonValue::Object(entries) => {
+            stack.extend(std::mem::take(entries).into_iter().map(|(_, value)| value));
+        }
+        JsonValue::String(text) => {
+            let _ = std::mem::take(text);
+        }
+        _ => {}
+    }
+}
+
 impl JsonValue {
     pub fn object(entries: Vec<(&str, JsonValue)>) -> Self {
         JsonValue::Object(
@@ -40,6 +70,20 @@ impl JsonValue {
         }
     }
 
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            JsonValue::Bool(value) => Some(*value),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            JsonValue::Number(value) => Some(*value),
+            _ => None,
+        }
+    }
+
     pub fn as_array(&self) -> Option<&[JsonValue]> {
         match self {
             JsonValue::Array(v) => Some(v),
@@ -49,9 +93,17 @@ impl JsonValue {
 }
 
 pub fn parse_json(input: &str) -> Result<JsonValue, String> {
+    parse_json_with_limit(input, 512)
+}
+
+/// Parse JSON while bounding nesting depth, so a hostile document cannot
+/// overflow the process stack.
+pub fn parse_json_with_limit(input: &str, max_depth: usize) -> Result<JsonValue, String> {
     let mut parser = JsonParser {
         chars: input.chars().collect(),
         index: 0,
+        depth: 0,
+        max_depth,
     };
     parser.skip_ws();
     let value = parser.value()?;
@@ -65,6 +117,8 @@ pub fn parse_json(input: &str) -> Result<JsonValue, String> {
 struct JsonParser {
     chars: Vec<char>,
     index: usize,
+    depth: usize,
+    max_depth: usize,
 }
 
 impl JsonParser {
@@ -96,8 +150,30 @@ impl JsonParser {
                 Ok(JsonValue::Bool(false))
             }
             Some('"') => Ok(JsonValue::String(self.string()?)),
-            Some('[') => self.array(),
-            Some('{') => self.object(),
+            Some('[') => {
+                self.depth += 1;
+                if self.depth > self.max_depth {
+                    return Err(format!(
+                        "Maximum JSON nesting depth {} exceeded.",
+                        self.max_depth
+                    ));
+                }
+                let value = self.array();
+                self.depth -= 1;
+                value
+            }
+            Some('{') => {
+                self.depth += 1;
+                if self.depth > self.max_depth {
+                    return Err(format!(
+                        "Maximum JSON nesting depth {} exceeded.",
+                        self.max_depth
+                    ));
+                }
+                let value = self.object();
+                self.depth -= 1;
+                value
+            }
             Some(c) if c == '-' || c.is_ascii_digit() => self.number(),
             _ => Err(format!("Unexpected character at char {}.", self.index)),
         }
@@ -284,62 +360,91 @@ impl JsonParser {
 
 pub fn encode_json(value: &JsonValue, pretty: bool) -> String {
     let mut out = String::new();
-    encode_value(value, pretty, 0, &mut out);
+    let mut stack: Vec<EncodeFrame<'_>> = vec![EncodeFrame::Value(value, 0)];
+    while let Some(frame) = stack.pop() {
+        match frame {
+            EncodeFrame::Value(value, depth) => match value {
+                JsonValue::Null => out.push_str("null"),
+                JsonValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+                JsonValue::Number(n) => out.push_str(&format_json_number(*n)),
+                JsonValue::String(s) => encode_string(s, &mut out),
+                JsonValue::Array(items) => {
+                    out.push('[');
+                    if items.is_empty() {
+                        out.push(']');
+                    } else {
+                        stack.push(EncodeFrame::Array(items, 0, depth));
+                    }
+                }
+                JsonValue::Object(entries) => {
+                    out.push('{');
+                    if entries.is_empty() {
+                        out.push('}');
+                    } else {
+                        stack.push(EncodeFrame::Object(entries, 0, depth));
+                    }
+                }
+            },
+            EncodeFrame::Array(items, next, depth) => {
+                if next == items.len() {
+                    if pretty {
+                        out.push('\n');
+                        indent(depth, &mut out);
+                    }
+                    out.push(']');
+                } else {
+                    if next > 0 {
+                        out.push(',');
+                    }
+                    if pretty {
+                        out.push('\n');
+                        indent(depth + 1, &mut out);
+                    }
+                    stack.push(EncodeFrame::Array(items, next + 1, depth));
+                    stack.push(EncodeFrame::Value(&items[next], depth + 1));
+                }
+            }
+            EncodeFrame::Object(entries, next, depth) => {
+                if next == entries.len() {
+                    if pretty {
+                        out.push('\n');
+                        indent(depth, &mut out);
+                    }
+                    out.push('}');
+                } else {
+                    if next > 0 {
+                        out.push(',');
+                    }
+                    if pretty {
+                        out.push('\n');
+                        indent(depth + 1, &mut out);
+                    }
+                    let (key, value) = &entries[next];
+                    encode_string(key, &mut out);
+                    out.push(':');
+                    if pretty {
+                        out.push(' ');
+                    }
+                    stack.push(EncodeFrame::Object(entries, next + 1, depth));
+                    stack.push(EncodeFrame::Value(value, depth + 1));
+                }
+            }
+        }
+    }
     out
 }
 
-fn encode_value(value: &JsonValue, pretty: bool, depth: usize, out: &mut String) {
-    match value {
-        JsonValue::Null => out.push_str("null"),
-        JsonValue::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
-        JsonValue::Number(n) => out.push_str(&format_json_number(*n)),
-        JsonValue::String(s) => encode_string(s, out),
-        JsonValue::Array(items) => {
-            out.push('[');
-            for (i, item) in items.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                if pretty {
-                    out.push('\n');
-                    indent(depth + 1, out);
-                }
-                encode_value(item, pretty, depth + 1, out);
-            }
-            if pretty && !items.is_empty() {
-                out.push('\n');
-                indent(depth, out);
-            }
-            out.push(']');
-        }
-        JsonValue::Object(entries) => {
-            out.push('{');
-            for (i, (key, item)) in entries.iter().enumerate() {
-                if i > 0 {
-                    out.push(',');
-                }
-                if pretty {
-                    out.push('\n');
-                    indent(depth + 1, out);
-                }
-                encode_string(key, out);
-                out.push(':');
-                if pretty {
-                    out.push(' ');
-                }
-                encode_value(item, pretty, depth + 1, out);
-            }
-            if pretty && !entries.is_empty() {
-                out.push('\n');
-                indent(depth, out);
-            }
-            out.push('}');
-        }
-    }
+enum EncodeFrame<'a> {
+    Value(&'a JsonValue, usize),
+    Array(&'a [JsonValue], usize, usize),
+    Object(&'a [(String, JsonValue)], usize, usize),
 }
 
 fn indent(depth: usize, out: &mut String) {
-    for _ in 0..depth {
+    // Bound indentation so pretty-printing a very deep AST remains O(depth)
+    // instead of O(depth^2) bytes.  Deep JSON is diagnostic output; readability
+    // beyond this level adds no value.
+    for _ in 0..depth.min(32) {
         out.push_str("  ");
     }
 }
@@ -382,58 +487,128 @@ pub fn ast_to_json_pretty(node: &AstNode) -> String {
     encode_json(&node_to_json(node), true)
 }
 
-fn node_to_json(node: &AstNode) -> JsonValue {
-    let mut fields: Vec<(&str, JsonValue)> = vec![
-        ("type", JsonValue::String(node.type_name().to_string())),
-        ("range", range_to_json(node.range)),
+/// Iterative post-order conversion.  A flat left-associative formula chain can
+/// produce an AST tens of thousands of levels deep; recursion here is exactly
+/// the failure mode that aborts the CLI.
+fn node_to_json(root: &AstNode) -> JsonValue {
+    enum Task<'a> {
+        Enter(&'a AstNode),
+        Exit(NodeFrame<'a>),
+    }
+
+    let mut tasks: Vec<Task<'_>> = vec![Task::Enter(root)];
+    let mut results: Vec<JsonValue> = Vec::new();
+
+    while let Some(task) = tasks.pop() {
+        match task {
+            Task::Enter(node) => {
+                let frame = frame_for(node);
+                let children = frame.children.clone();
+                tasks.push(Task::Exit(frame));
+                for child in children.iter().rev() {
+                    tasks.push(Task::Enter(child));
+                }
+            }
+            Task::Exit(mut frame) => {
+                for (slot, _start, count, is_list) in frame.groups.iter().rev() {
+                    let mut values = Vec::with_capacity(*count);
+                    for _ in 0..*count {
+                        values.push(results.pop().expect("child result is available"));
+                    }
+                    values.reverse();
+                    frame.fields[*slot].1 = if *is_list {
+                        JsonValue::Array(values)
+                    } else {
+                        values.pop().expect("one child result")
+                    };
+                }
+                results.push(JsonValue::Object(frame.fields));
+            }
+        }
+    }
+
+    results.pop().expect("root result")
+}
+
+struct NodeFrame<'a> {
+    fields: Vec<(String, JsonValue)>,
+    children: Vec<&'a AstNode>,
+    /// (field index, child start, child count)
+    groups: Vec<(usize, usize, usize, bool)>,
+}
+
+fn frame_for(node: &AstNode) -> NodeFrame<'_> {
+    let mut fields: Vec<(String, JsonValue)> = vec![
+        (
+            "type".to_string(),
+            JsonValue::String(node.type_name().to_string()),
+        ),
+        ("range".to_string(), range_to_json(node.range)),
     ];
+    let mut children: Vec<&AstNode> = Vec::new();
+    let mut groups: Vec<(usize, usize, usize, bool)> = Vec::new();
+
     match &node.kind {
         NodeKind::Value(value) => {
-            fields.push((
+            push_field(
+                &mut fields,
                 "valueType",
                 JsonValue::String(value.text_type().to_string()),
-            ));
-            fields.push(("value", scalar_value_json(value)));
+            );
+            push_field(&mut fields, "value", scalar_value_json(value));
         }
         NodeKind::Array {
             rows,
             columns,
             elements,
         } => {
-            fields.push(("rows", JsonValue::Number(*rows as f64)));
-            fields.push(("columns", JsonValue::Number(*columns as f64)));
-            fields.push((
+            push_field(&mut fields, "rows", JsonValue::Number(*rows as f64));
+            push_field(&mut fields, "columns", JsonValue::Number(*columns as f64));
+            push_field(
+                &mut fields,
                 "elements",
                 JsonValue::Array(elements.iter().map(scalar_object_json).collect()),
-            ));
+            );
         }
         NodeKind::Reference(reference) => {
-            fields.push(("area", area_to_json(*reference)));
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::SheetReference { sheet, reference } => {
-            fields.push(("sheet", JsonValue::String(sheet.clone())));
-            fields.push(("area", area_to_json(*reference)));
+            push_field(&mut fields, "sheet", JsonValue::String(sheet.clone()));
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::BangReference(reference) => {
-            fields.push(("area", area_to_json(*reference)));
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::Reference3D {
             first_sheet,
             last_sheet,
             reference,
         } => {
-            fields.push(("firstSheet", JsonValue::String(first_sheet.clone())));
-            fields.push(("lastSheet", JsonValue::String(last_sheet.clone())));
-            fields.push(("area", area_to_json(*reference)));
+            push_field(
+                &mut fields,
+                "firstSheet",
+                JsonValue::String(first_sheet.clone()),
+            );
+            push_field(
+                &mut fields,
+                "lastSheet",
+                JsonValue::String(last_sheet.clone()),
+            );
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::ExternalSheetReference {
             workbook_index,
             sheet,
             reference,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("sheet", JsonValue::String(sheet.clone())));
-            fields.push(("area", area_to_json(*reference)));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(&mut fields, "sheet", JsonValue::String(sheet.clone()));
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::ExternalReference3D {
             workbook_index,
@@ -441,19 +616,38 @@ fn node_to_json(node: &AstNode) -> JsonValue {
             last_sheet,
             reference,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("firstSheet", JsonValue::String(first_sheet.clone())));
-            fields.push(("lastSheet", JsonValue::String(last_sheet.clone())));
-            fields.push(("area", area_to_json(*reference)));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(
+                &mut fields,
+                "firstSheet",
+                JsonValue::String(first_sheet.clone()),
+            );
+            push_field(
+                &mut fields,
+                "lastSheet",
+                JsonValue::String(last_sheet.clone()),
+            );
+            push_field(&mut fields, "area", area_to_json(*reference));
         }
         NodeKind::Function {
             sheet,
             name,
             arguments,
         } => {
-            fields.push(("sheet", option_string_json(sheet)));
-            fields.push(("name", JsonValue::String(name.clone())));
-            fields.push(("arguments", nodes_to_json(arguments)));
+            push_field(&mut fields, "sheet", option_string_json(sheet));
+            push_field(&mut fields, "name", JsonValue::String(name.clone()));
+            let slot = fields.len();
+            push_field(&mut fields, "arguments", JsonValue::Array(Vec::new()));
+            if !arguments.is_empty() {
+                for argument in arguments {
+                    children.push(argument);
+                }
+                groups.push((slot, 0, arguments.len(), true));
+            }
         }
         NodeKind::ExternalFunction {
             workbook_index,
@@ -461,14 +655,32 @@ fn node_to_json(node: &AstNode) -> JsonValue {
             name,
             arguments,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("sheet", option_string_json(sheet)));
-            fields.push(("name", JsonValue::String(name.clone())));
-            fields.push(("arguments", nodes_to_json(arguments)));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(&mut fields, "sheet", option_string_json(sheet));
+            push_field(&mut fields, "name", JsonValue::String(name.clone()));
+            let slot = fields.len();
+            push_field(&mut fields, "arguments", JsonValue::Array(Vec::new()));
+            if !arguments.is_empty() {
+                for argument in arguments {
+                    children.push(argument);
+                }
+                groups.push((slot, 0, arguments.len(), true));
+            }
         }
         NodeKind::CellFunction { cell, arguments } => {
-            fields.push(("cell", rowcol_to_json(*cell)));
-            fields.push(("arguments", nodes_to_json(arguments)));
+            push_field(&mut fields, "cell", rowcol_to_json(*cell));
+            let slot = fields.len();
+            push_field(&mut fields, "arguments", JsonValue::Array(Vec::new()));
+            if !arguments.is_empty() {
+                for argument in arguments {
+                    children.push(argument);
+                }
+                groups.push((slot, 0, arguments.len(), true));
+            }
         }
         NodeKind::StructureReference {
             table,
@@ -476,10 +688,10 @@ fn node_to_json(node: &AstNode) -> JsonValue {
             first_column,
             last_column,
         } => {
-            fields.push(("table", option_string_json(table)));
-            fields.push(("area", structured_area_to_json(*area)));
-            fields.push(("firstColumn", option_string_json(first_column)));
-            fields.push(("lastColumn", option_string_json(last_column)));
+            push_field(&mut fields, "table", option_string_json(table));
+            push_field(&mut fields, "area", structured_area_to_json(*area));
+            push_field(&mut fields, "firstColumn", option_string_json(first_column));
+            push_field(&mut fields, "lastColumn", option_string_json(last_column));
         }
         NodeKind::ExternalStructureReference {
             workbook_index,
@@ -488,64 +700,89 @@ fn node_to_json(node: &AstNode) -> JsonValue {
             first_column,
             last_column,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("table", JsonValue::String(table.clone())));
-            fields.push(("area", structured_area_to_json(*area)));
-            fields.push(("firstColumn", option_string_json(first_column)));
-            fields.push(("lastColumn", option_string_json(last_column)));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(&mut fields, "table", JsonValue::String(table.clone()));
+            push_field(&mut fields, "area", structured_area_to_json(*area));
+            push_field(&mut fields, "firstColumn", option_string_json(first_column));
+            push_field(&mut fields, "lastColumn", option_string_json(last_column));
         }
-        NodeKind::Name(name) => fields.push(("name", JsonValue::String(name.clone()))),
+        NodeKind::Name(name) => push_field(&mut fields, "name", JsonValue::String(name.clone())),
         NodeKind::SheetName { sheet, name } => {
-            fields.push(("sheet", JsonValue::String(sheet.clone())));
-            fields.push(("name", JsonValue::String(name.clone())));
+            push_field(&mut fields, "sheet", JsonValue::String(sheet.clone()));
+            push_field(&mut fields, "name", JsonValue::String(name.clone()));
         }
-        NodeKind::BangName(name) => fields.push(("name", JsonValue::String(name.clone()))),
+        NodeKind::BangName(name) => {
+            push_field(&mut fields, "name", JsonValue::String(name.clone()))
+        }
         NodeKind::ExternalName {
             workbook_index,
             name,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("name", JsonValue::String(name.clone())));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(&mut fields, "name", JsonValue::String(name.clone()));
         }
         NodeKind::ExternalSheetName {
             workbook_index,
             sheet,
             name,
         } => {
-            fields.push(("workbookIndex", JsonValue::Number(*workbook_index as f64)));
-            fields.push(("sheet", JsonValue::String(sheet.clone())));
-            fields.push(("name", JsonValue::String(name.clone())));
+            push_field(
+                &mut fields,
+                "workbookIndex",
+                JsonValue::Number(*workbook_index as f64),
+            );
+            push_field(&mut fields, "sheet", JsonValue::String(sheet.clone()));
+            push_field(&mut fields, "name", JsonValue::String(name.clone()));
         }
         NodeKind::Binary {
             operation,
             left,
             right,
         } => {
-            fields.push((
+            push_field(
+                &mut fields,
                 "operator",
                 JsonValue::String(operation.json_name().to_string()),
-            ));
-            fields.push(("left", node_to_json(left)));
-            fields.push(("right", node_to_json(right)));
+            );
+            let left_slot = fields.len();
+            push_field(&mut fields, "left", JsonValue::Null);
+            let right_slot = fields.len();
+            push_field(&mut fields, "right", JsonValue::Null);
+            children.push(left);
+            children.push(right);
+            groups.push((left_slot, 0, 1, false));
+            groups.push((right_slot, 1, 1, false));
         }
         NodeKind::Unary { operation, operand } => {
-            fields.push((
+            push_field(
+                &mut fields,
                 "operator",
                 JsonValue::String(operation.json_name().to_string()),
-            ));
-            fields.push(("operand", node_to_json(operand)));
+            );
+            let slot = fields.len();
+            push_field(&mut fields, "operand", JsonValue::Null);
+            children.push(operand);
+            groups.push((slot, 0, 1, false));
         }
     }
-    JsonValue::Object(
-        fields
-            .into_iter()
-            .map(|(k, v)| (k.to_string(), v))
-            .collect(),
-    )
+
+    NodeFrame {
+        fields,
+        children,
+        groups,
+    }
 }
 
-fn nodes_to_json(nodes: &[AstNode]) -> JsonValue {
-    JsonValue::Array(nodes.iter().map(node_to_json).collect())
+fn push_field(fields: &mut Vec<(String, JsonValue)>, key: &str, value: JsonValue) {
+    fields.push((key.to_string(), value));
 }
 
 fn range_to_json(range: SymbolRange) -> JsonValue {
@@ -596,7 +833,7 @@ fn axis_to_json(ty: ReferenceAxisType, value: i32) -> JsonValue {
     ])
 }
 
-fn rowcol_to_json(row_col: RowCol) -> JsonValue {
+pub fn rowcol_to_json(row_col: RowCol) -> JsonValue {
     JsonValue::object(vec![
         ("style", JsonValue::String(style_name(row_col.style))),
         ("row", axis_to_json(row_col.row_type, row_col.row_value)),
@@ -607,7 +844,7 @@ fn rowcol_to_json(row_col: RowCol) -> JsonValue {
     ])
 }
 
-fn area_to_json(area: ReferenceArea) -> JsonValue {
+pub fn area_to_json(area: ReferenceArea) -> JsonValue {
     JsonValue::object(vec![
         ("style", JsonValue::String(style_name(area.style()))),
         ("first", rowcol_to_json(area.first)),
@@ -623,7 +860,7 @@ fn style_name(style: crate::reference::ReferenceStyle) -> String {
     .to_string()
 }
 
-fn structured_area_to_json(area: StructuredReferenceArea) -> JsonValue {
+pub fn structured_area_to_json(area: StructuredReferenceArea) -> JsonValue {
     let mut items: Vec<JsonValue> = Vec::new();
     let add = |name: &str, items: &mut Vec<JsonValue>| {
         items.push(JsonValue::String(name.to_string()));

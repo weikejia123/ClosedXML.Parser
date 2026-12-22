@@ -17,7 +17,13 @@ The original C# project is treated as a read-only reference asset.
 * Upstream tests: migrated or equivalent coverage documented in
   [`docs/test-mapping.md`](docs/test-mapping.md)
 * Enron/Euses/Contributions formula datasets: regression-tested
-* All crate tests and the benchmark pass on Linux/macOS with Rust 1.70+
+* 102 integration tests pass on macOS arm64 and Linux x86_64 with Rust 1.98
+* Stable AST JSON contract (`1.0`), JSON Schema, deserialization and round-trip
+  tests: implemented
+* Generic reference extraction, UTF-8/UTF-16 position mapping and stable error
+  codes: implemented
+* Source and Linux x86_64 release packages: reproducible via `tools/package.sh`
+* Independent quality review: [`docs/quality-review.md`](docs/quality-review.md)
 
 See [`STATE.md`](STATE.md) for the current state and remaining work, and
 [`docs/acceptance.md`](docs/acceptance.md) for the final acceptance checklist.
@@ -49,6 +55,15 @@ closedxml-formula parse 'SUM(A1:B2)'
 # structured JSON AST
 closedxml-formula parse 'Sheet!$A$1:$B$2' --json --pretty
 
+# versioned document envelope
+closedxml-formula parse 'SUM(A1)' --json --document
+
+# reference extraction (static / contextual / dynamic)
+closedxml-formula references 'Sheet1!A1 + INDIRECT(B2)' --json
+
+# bounded resource profile
+closedxml-formula parse 'SUM(A1:B2)' --safe
+
 # batch JSONL (one JSON object per line; failures do not stop later formulas)
 closedxml-formula parse --file formulas.txt --jsonl
 
@@ -76,6 +91,12 @@ The binary is `target/release/closedxml-formula`; it runs without Rust or
 * `lexer::{tokenize_a1, tokenize_r1c1}` and `token::{Token, symbol ids}`
 * `pratt` — the upstream Pratt parser and lexer, preserved as an alternative parser
 * `json::{ast_to_json, ast_to_json_pretty, parse_json, encode_json}`
+* `contract::{CONTRACT_VERSION, json_to_ast, ast_document_json, document_to_ast}`
+* `position::PositionMapper` — UTF-8 byte ↔ UTF-16 code-unit and line/column mapping
+* `references::{extract_references, ExtractedReference, ReferenceKind}`
+* `error::ErrorCode` — stable machine-readable error codes
+* `ParseOptions::{max_depth, max_input_len, max_tokens, max_array_cells}` and
+  `ParseOptions::excel_safe()`
 
 The public API specification is in [`docs/api.md`](docs/api.md). The AST JSON
 contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.md).
@@ -96,14 +117,20 @@ contract is documented in [`docs/ast-json-contract.md`](docs/ast-json-contract.m
 * A configurable parse depth limit (default 128 internal calls) prevents stack
   overflow. Excel's own nesting limit is 64; this is comfortably above normal
   formulas.
+* Input length, token count and array-cell limits are configurable; the CLI
+  exposes `--safe` and individual `--max-*` flags. Limit failures are typed
+  errors, not panics.
 * `AstNode` has an iterative `Drop` implementation so very deep left-associative
   formula chains do not overflow the stack when the tree is released.
+* AST JSON serialization/encoding and `JsonValue` drop are iterative; a
+  40,001-character formula serializes without stack overflow.
 
 ## Limits and compatibility
 
 See [`docs/known-issues.md`](docs/known-issues.md). Important points:
 
 * Source ranges are UTF-8 byte offsets (Rust convention), not UTF-16 code units.
+  Use `PositionMapper` when interoperating with UTF-16 consumers.
 * Lone UTF-16 surrogates cannot exist in Rust `str`; the corresponding upstream
   lexer checks are unreachable and documented rather than emulated.
 * The upstream dataset `known-fails` list contains `#REF!A1`-style formulas that

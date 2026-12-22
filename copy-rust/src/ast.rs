@@ -317,20 +317,28 @@ impl AstNode {
             } => {
                 let mut out = String::from("{");
                 let mut idx = 0usize;
-                out.push_str(&elements[idx].display());
+                if let Some(value) = elements.get(idx) {
+                    out.push_str(&value.display());
+                }
                 idx += 1;
                 for _ in 1..*columns {
                     out.push(',');
-                    out.push_str(&elements[idx].display());
+                    if let Some(value) = elements.get(idx) {
+                        out.push_str(&value.display());
+                    }
                     idx += 1;
                 }
                 for _ in 1..*rows {
                     out.push(';');
-                    out.push_str(&elements[idx].display());
+                    if let Some(value) = elements.get(idx) {
+                        out.push_str(&value.display());
+                    }
                     idx += 1;
                     for _ in 1..*columns {
                         out.push(',');
-                        out.push_str(&elements[idx].display());
+                        if let Some(value) = elements.get(idx) {
+                            out.push_str(&value.display());
+                        }
                         idx += 1;
                     }
                 }

@@ -4,7 +4,7 @@
 //! payloads are small, so a `Vec<char>` is used for index-based parsing; this
 //! also keeps Unicode code-point indexing straightforward.
 
-use crate::error::ParseError;
+use crate::error::{ErrorCode, ParseError};
 use crate::lexer::tokenize_a1;
 use crate::reference::{
     ReferenceArea, ReferenceAxisType, ReferenceStyle, RowCol, StructuredReferenceArea, MAX_COL,
@@ -17,7 +17,7 @@ use crate::token::{
 pub const REF_ERROR: &str = "#REF!";
 
 fn parse_error(message: impl Into<String>) -> ParseError {
-    ParseError::new(message)
+    ParseError::with_code(ErrorCode::InvalidReference, message)
 }
 
 fn chars(input: &str) -> Vec<char> {

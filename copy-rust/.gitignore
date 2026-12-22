@@ -1,4 +1,5 @@
 /target/
+/dist/
 /tools/csharp-reference/bin/
 /tools/csharp-reference/obj/
 __pycache__/

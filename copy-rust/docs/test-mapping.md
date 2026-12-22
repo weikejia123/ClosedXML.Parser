@@ -31,6 +31,9 @@ Status: **migrated**, **equivalent**, **reference-only**, **not applicable**.
 | `ReferenceParserTests.cs` | `tests/reference_tests.rs::reference_parser_try_parse` | migrated | Local/sheet/name APIs |
 | `ReferenceTests.cs` | `tests/reference_tests.rs::rowcol_display` | migrated | |
 | `RefModVisitorTests.cs` | `tests/visitor_tests.rs` | migrated | Sheet rename, ref shift, LOG10 quirk |
+| `FormulaParser.cs` resource boundaries | `tests/safety_tests.rs`, `tests/robustness_tests.rs` | new independent coverage | Token/input/array limits, deep AST JSON, JSON depth limit, malformed array display |
+| AST JSON contract | `tests/contract_tests.rs` | new independent coverage | Schema-versioned round-trip for all node types, malformed payload rejection, UTF-8/UTF-16 positions |
+| Reference extraction | `tests/reference_extraction_tests.rs` | new independent coverage | Static/contextual/dynamic classification; external/3D/structured/name cases |
 | `RolexLexerR1C1.cs` | `tests/lexer_tests.rs::r1c1_*` | migrated | Case/relative/out-of-bounds/astral |
 | `RowColTests.cs` | `tests/reference_tests.rs::to_a1_loops_out_of_bounds` | migrated | |
 | `Rules/ArgumentListRuleTests.cs` | `tests/parser_tests.rs::argument_lists` | migrated | |
@@ -70,8 +73,16 @@ The migrated datasets are external corpora. Additional independent tests:
 * `tests/visitor_tests.rs` — explicit expected rewritten formulas
 * `tests/json_tests.rs` — JSON contract
 * `tests/robustness_tests.rs` — depth, length, random inputs, Unicode
-* `tests/cli_tests.rs` — CLI JSON/JSONL/convert behavior
+* `tests/safety_tests.rs` — resource limits, deep serialization, JSON fuzz
+* `tests/contract_tests.rs` — AST JSON round-trip, schema version, positions
+* `tests/reference_extraction_tests.rs` — generic reference classification
+* `tests/cli_tests.rs` — CLI JSON/JSONL/convert/references/document behavior
 * `tests/pratt_tests.rs` — alternative parser parity
+
+## Current totals
+
+102 integration tests pass on macOS arm64 and Linux x86_64. The counts by file
+are recorded in `docs/build-verification.md`.
 
 Expected values in these tests come from upstream test data or manually
 constructed grammar expectations, not from the Rust parser itself.

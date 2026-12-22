@@ -83,20 +83,19 @@ impl<'a> Lexer<'a> {
     }
 
     pub fn peek(&mut self, distance: usize) -> Result<PrattToken, ParseError> {
-        // Simple implementation: tokenize the rest and look ahead.  The
-        // upstream parser uses a queue; this port keeps a small buffer.
-        if distance == 0 {
-            return self.next();
-        }
-        let mut lookahead = Vec::with_capacity(distance);
+        // Non-destructive lookahead: save the lexer state, consume `distance+1`
+        // tokens, then restore.  The earlier implementation consumed input.
+        let saved_i = self.i;
+        let saved_c = self.c;
+        let saved_start = self.start;
+        let mut token = self.next()?;
         for _ in 0..distance {
-            lookahead.push(self.next()?);
+            token = self.next()?;
         }
-        // This naive peek consumes tokens; callers must only use it in contexts
-        // where that is acceptable.  The Pratt parser below does not rely on
-        // repeated peek after consuming in this way.
-        let last = lookahead.last().copied().unwrap();
-        Ok(last)
+        self.i = saved_i;
+        self.c = saved_c;
+        self.start = saved_start;
+        Ok(token)
     }
 
     fn advance(&mut self) -> Option<char> {
@@ -510,6 +509,8 @@ pub struct PrattParser<'a, F: AstFactory> {
     lexer: Lexer<'a>,
     factory: &'a F,
     input: &'a str,
+    max_depth: usize,
+    depth: usize,
 }
 
 impl<'a, F: AstFactory> PrattParser<'a, F> {
@@ -518,16 +519,56 @@ impl<'a, F: AstFactory> PrattParser<'a, F> {
             lexer: Lexer::new(formula),
             factory,
             input: formula,
+            max_depth: 128,
+            depth: 0,
+        }
+    }
+
+    pub fn with_max_depth(formula: &'a str, factory: &'a F, max_depth: usize) -> Self {
+        Self {
+            lexer: Lexer::new(formula),
+            factory,
+            input: formula,
+            max_depth,
+            depth: 0,
         }
     }
 
     pub fn parse_formula(&mut self, ctx: &F::Context) -> Result<F::Node, ParseError> {
         self.lexer.reset(self.input);
         let node = self.parse_expression(ctx, 0)?;
+        let trailing = self.lexer.consume()?;
+        if trailing.ty != TokenType::Eof {
+            return Err(ParseError::with_code(
+                crate::error::ErrorCode::TrailingInput,
+                format!(
+                    "The formula `{}` wasn't parsed correctly; trailing token {:?} at byte {}.",
+                    self.input, trailing.ty, trailing.range.start
+                ),
+            ));
+        }
         Ok(node.value)
     }
 
     fn parse_expression(
+        &mut self,
+        ctx: &F::Context,
+        min_bp: i32,
+    ) -> Result<Node<F::Node>, ParseError> {
+        self.depth += 1;
+        if self.depth > self.max_depth {
+            self.depth -= 1;
+            return Err(ParseError::with_code(
+                crate::error::ErrorCode::NestingTooDeep,
+                format!("Maximum Pratt parse depth {} exceeded.", self.max_depth),
+            ));
+        }
+        let result = self.parse_expression_inner(ctx, min_bp);
+        self.depth -= 1;
+        result
+    }
+
+    fn parse_expression_inner(
         &mut self,
         ctx: &F::Context,
         min_bp: i32,

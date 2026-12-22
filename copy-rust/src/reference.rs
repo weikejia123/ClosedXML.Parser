@@ -4,7 +4,7 @@
 //! `StructuredReferenceArea` types.  Coordinates are 1-based; relative
 //! axes may be negative in R1C1 notation.
 
-use crate::error::ReferenceError;
+use crate::error::{ErrorCode, ReferenceError};
 
 pub const MIN_ROW: i32 = 1;
 pub const MAX_ROW: i32 = 1_048_576;
@@ -319,7 +319,8 @@ fn valid_anchor(row: i32, col: i32) -> bool {
 
 fn validate_anchor(row: i32, col: i32) -> Result<(), ReferenceError> {
     if !valid_anchor(row, col) {
-        return Err(ReferenceError::new(
+        return Err(ReferenceError::with_code(
+            ErrorCode::ReferenceOutOfRange,
             "Row or column anchor is outside the worksheet.",
         ));
     }

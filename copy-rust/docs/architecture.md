@@ -35,8 +35,12 @@ The final library has no .NET, ANTLR, JSON, or benchmarking dependencies.
 | `visitor` | `CopyVisitor.cs`, `RefModVisitor.cs`, `TransformedSymbol.cs`, `ModContext.cs` | Formula rebuilding and reference modification hooks |
 | `converter` | `FormulaConverter.cs` | A1 <-> R1C1 and generic modification |
 | `json` | `ClosedXML.Parser.Function/AstNodeConverter.cs` (contract equivalent) | Self-contained JSON encoder/decoder and AST JSON |
+| `contract` | Azure `AstNodeConverter` (public capability equivalent) | Versioned AST document envelope, validated JSON deserialization, round-trip |
+| `position` | none (Rust representation boundary) | UTF-8 byte ↔ UTF-16, line/column mapping |
+| `references` | none (generic library capability) | Static/contextual/dynamic reference extraction |
 | `pratt` | `Pratt/*` | Upstream alternative Pratt parser and lexer, retained for test parity |
-| `bin/closedxml-formula` | `ClosedXML.Parser.Function`, upstream visualizer API | Standalone CLI |
+| `error` | upstream exception messages | Stable error codes + diagnostic messages/positions |
+| `cli` | `ClosedXML.Parser.Function`, upstream visualizer API | Standalone CLI |
 
 ## Generic factory
 
@@ -95,8 +99,13 @@ references). `FormulaConverter` implements these hooks for A1/R1C1 conversion.
 
 * `ParseOptions.max_depth` defaults to 128 internal recursion entries.
 * `ParseOptions.max_input_len` is optional and defaults to unlimited.
+* `ParseOptions.max_tokens` and `max_array_cells` are optional limits; typed
+  errors (`token_limit_exceeded`, `invalid_array`) are returned.
+* `ParseOptions::excel_safe()` provides an Excel-aligned conservative profile.
 * `AstNode::drop` releases child nodes iteratively to avoid stack overflow on
   large left-associative chains.
+* AST JSON conversion, JSON encoding and `JsonValue` release are iterative;
+  JSON parsing has a configurable nesting limit.
 * The lexer returns an error token plus EOF semantics exactly like upstream;
   parser errors are `ParseError` with position where available.
 

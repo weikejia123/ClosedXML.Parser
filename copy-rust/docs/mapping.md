@@ -109,8 +109,14 @@ Status values: **ported/verified**, **ported/quirks preserved**, **not a runtime
 | Requirement | Rust implementation | Verification |
 | --- | --- | --- |
 | Library | `src/lib.rs` with public modules | `cargo build`, tests |
-| CLI | `src/bin/closedxml-formula.rs` | CLI tests, actual run |
+| CLI | `src/cli.rs` | CLI tests, actual run |
 | Build scripts | standard Cargo commands; `tools/build.sh` | run from `copy-rust/` |
 | Offline build | no external crates; `Cargo.lock` present | `cargo build --offline` verified in standalone copy |
 | JSON AST contract | `docs/ast-json-contract.md`, `src/json.rs` | JSON tests |
+| Versioned AST document + deserialization | `src/contract.rs`, `docs/ast-json-schema.json` | contract round-trip tests |
+| UTF-8/UTF-16 position mapping | `src/position.rs` | contract position tests |
+| Generic reference extraction | `src/references.rs` | reference extraction tests |
+| Stable error codes | `src/error.rs` | safety/CLI tests |
+| Resource limits | `ParseOptions` + CLI `--safe`/`--max-*` | safety tests |
+| Linux x86_64 delivery | `tools/verify_linux.sh`, `tools/package.sh`, `dist/` artifacts | Docker build/test/run, ELF verification, SHA-256 |
 | Independent repository copy | no parent-relative build references in source | copy-to-temp build/test verified |

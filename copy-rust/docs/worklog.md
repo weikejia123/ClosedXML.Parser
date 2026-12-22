@@ -61,3 +61,44 @@
 * If upstream is updated, refresh `data/upstream/`, rerun generators and
   differential comparison.
 * Keep `STATE.md` and this log updated after every change.
+
+## 2026-12-22 — phase 2: independent review and productization
+
+1. Re-ran baseline build/test and confirmed the prior port state. Confirmed the
+   original C# tree is untouched.
+2. Reproduced a P0 resource defect: a 40,001-character flat formula parsed, but
+   `closedxml-formula parse --file ... --json` aborted with exit 134 (stack
+   overflow) during AST JSON serialization.
+3. Fixed core resource safety:
+   * iterative AST -> JSON conversion (`NodeFrame` task stack),
+   * iterative JSON encoder and iterative `JsonValue` drop,
+   * bounded pretty indentation (32 levels) to avoid O(depth²) output.
+   * verified the 40,001-character formula now emits multi-megabyte JSON;
+   * regression tests at 5,000 nodes plus 20,000-level `JsonValue` drop.
+4. Fixed Pratt parser governance:
+   * required EOF (reject trailing input),
+   * added configurable depth limit,
+   * made `Lexer::peek` non-destructive.
+   * documented Pratt as a subset cross-check, not the production default.
+5. Added data-contract assets:
+   * `docs/ast-json-schema.json` (Draft 2020-12),
+   * `CONTRACT_VERSION = "1.0"`,
+   * `json_to_ast`, `ast_document_json`, `document_to_ast`,
+   * validation for dimensions/ranges/axes/types,
+   * round-trip tests for all node types.
+6. Added stable error codes (`ErrorCode`) and CLI error objects with `code`,
+   `position`, `error`; introduced resource limit errors.
+7. Added generic reference extraction (`Static/Contextual/Dynamic`) and CLI
+   `references` command.
+8. Added `PositionMapper` for UTF-8 byte ↔ UTF-16 and line/column mapping.
+9. Added resource limits: `max_tokens`, `max_array_cells`,
+   `ParseOptions::excel_safe()`, CLI `--safe`/`--max-*`.
+10. Discovered and fixed a version-control defect: the root `.gitignore` bare
+    `bin` rule ignored the CLI source. Moved it to `src/cli.rs` (without modifying
+    the original root `.gitignore`).
+11. Verified Linux x86_64 with Docker `rust:1.98-slim` under
+    `--platform linux/amd64`: full build, 102 tests, CLI smoke, packaged ELF.
+12. Built deterministic source and Linux runtime packages in `dist/` with
+    SHA-256 checksums; `dist/` is not committed.
+13. Expanded tests to 102 integration tests; all pass on macOS arm64 and
+    Linux x86_64.

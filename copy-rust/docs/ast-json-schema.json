@@ -1,0 +1,426 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://closedxml-parser.local/schema/ast-node-1.0.json",
+  "title": "ClosedXML.Parser AST node contract",
+  "description": "Contract version 1.0. Consumers may ignore additive fields; they must not rely on field order.",
+  "$ref": "#/$defs/node",
+  "$defs": {
+    "range": {
+      "type": "object",
+      "required": ["start", "end"],
+      "properties": {
+        "start": { "type": "integer", "minimum": 0 },
+        "end": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": true
+    },
+    "axis": {
+      "type": "object",
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "enum": ["relative", "absolute", "none"] },
+        "value": { "type": "integer" }
+      },
+      "additionalProperties": true
+    },
+    "rowcol": {
+      "type": "object",
+      "required": ["style", "row", "column"],
+      "properties": {
+        "style": { "enum": ["A1", "R1C1"] },
+        "row": { "$ref": "#/$defs/axis" },
+        "column": { "$ref": "#/$defs/axis" }
+      },
+      "additionalProperties": true
+    },
+    "area": {
+      "type": "object",
+      "required": ["style", "first", "second"],
+      "properties": {
+        "style": { "enum": ["A1", "R1C1"] },
+        "first": { "$ref": "#/$defs/rowcol" },
+        "second": { "$ref": "#/$defs/rowcol" }
+      },
+      "additionalProperties": true
+    },
+    "structuredArea": {
+      "type": "object",
+      "required": ["flags", "items"],
+      "properties": {
+        "flags": { "type": "integer", "minimum": 0, "maximum": 31 },
+        "items": {
+          "type": "array",
+          "items": { "enum": ["All", "Data", "Headers", "Totals", "This Row"] }
+        }
+      },
+      "additionalProperties": true
+    },
+    "scalar": {
+      "type": "object",
+      "required": ["type", "value"],
+      "properties": {
+        "type": { "enum": ["blank", "logical", "number", "text", "error"] },
+        "value": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "boolean" },
+            { "type": "number" },
+            { "type": "string" }
+          ]
+        }
+      },
+      "additionalProperties": true
+    },
+    "node": {
+      "oneOf": [
+        { "$ref": "#/$defs/valueNode" },
+        { "$ref": "#/$defs/arrayNode" },
+        { "$ref": "#/$defs/referenceNode" },
+        { "$ref": "#/$defs/sheetReferenceNode" },
+        { "$ref": "#/$defs/bangReferenceNode" },
+        { "$ref": "#/$defs/reference3DNode" },
+        { "$ref": "#/$defs/externalSheetReferenceNode" },
+        { "$ref": "#/$defs/externalReference3DNode" },
+        { "$ref": "#/$defs/functionNode" },
+        { "$ref": "#/$defs/externalFunctionNode" },
+        { "$ref": "#/$defs/cellFunctionNode" },
+        { "$ref": "#/$defs/structureReferenceNode" },
+        { "$ref": "#/$defs/externalStructureReferenceNode" },
+        { "$ref": "#/$defs/nameNode" },
+        { "$ref": "#/$defs/sheetNameNode" },
+        { "$ref": "#/$defs/bangNameNode" },
+        { "$ref": "#/$defs/externalNameNode" },
+        { "$ref": "#/$defs/externalSheetNameNode" },
+        { "$ref": "#/$defs/binaryNode" },
+        { "$ref": "#/$defs/unaryNode" }
+      ]
+    },
+    "base": {
+      "type": "object",
+      "required": ["type", "range"],
+      "properties": {
+        "type": { "type": "string" },
+        "range": { "$ref": "#/$defs/range" }
+      },
+      "additionalProperties": true
+    },
+    "valueNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["valueType", "value"],
+          "properties": {
+            "type": { "const": "value" },
+            "valueType": { "enum": ["blank", "logical", "number", "text", "error"] },
+            "value": {
+              "oneOf": [
+                { "type": "null" },
+                { "type": "boolean" },
+                { "type": "number" },
+                { "type": "string" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "arrayNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["rows", "columns", "elements"],
+          "properties": {
+            "type": { "const": "array" },
+            "rows": { "type": "integer", "minimum": 1 },
+            "columns": { "type": "integer", "minimum": 1 },
+            "elements": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/scalar" }
+            }
+          }
+        }
+      ]
+    },
+    "referenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["area"],
+          "properties": {
+            "type": { "const": "reference" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "sheetReferenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["sheet", "area"],
+          "properties": {
+            "type": { "const": "sheetReference" },
+            "sheet": { "type": "string" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "bangReferenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["area"],
+          "properties": {
+            "type": { "const": "bangReference" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "reference3DNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["firstSheet", "lastSheet", "area"],
+          "properties": {
+            "type": { "const": "reference3D" },
+            "firstSheet": { "type": "string" },
+            "lastSheet": { "type": "string" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "externalSheetReferenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "sheet", "area"],
+          "properties": {
+            "type": { "const": "externalSheetReference" },
+            "workbookIndex": { "type": "integer" },
+            "sheet": { "type": "string" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "externalReference3DNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "firstSheet", "lastSheet", "area"],
+          "properties": {
+            "type": { "const": "externalReference3D" },
+            "workbookIndex": { "type": "integer" },
+            "firstSheet": { "type": "string" },
+            "lastSheet": { "type": "string" },
+            "area": { "$ref": "#/$defs/area" }
+          }
+        }
+      ]
+    },
+    "functionNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["sheet", "name", "arguments"],
+          "properties": {
+            "type": { "const": "function" },
+            "sheet": { "type": ["string", "null"] },
+            "name": { "type": "string" },
+            "arguments": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/node" }
+            }
+          }
+        }
+      ]
+    },
+    "externalFunctionNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "sheet", "name", "arguments"],
+          "properties": {
+            "type": { "const": "externalFunction" },
+            "workbookIndex": { "type": "integer" },
+            "sheet": { "type": ["string", "null"] },
+            "name": { "type": "string" },
+            "arguments": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/node" }
+            }
+          }
+        }
+      ]
+    },
+    "cellFunctionNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["cell", "arguments"],
+          "properties": {
+            "type": { "const": "cellFunction" },
+            "cell": { "$ref": "#/$defs/rowcol" },
+            "arguments": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/node" }
+            }
+          }
+        }
+      ]
+    },
+    "structureReferenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["table", "area", "firstColumn", "lastColumn"],
+          "properties": {
+            "type": { "const": "structureReference" },
+            "table": { "type": ["string", "null"] },
+            "area": { "$ref": "#/$defs/structuredArea" },
+            "firstColumn": { "type": ["string", "null"] },
+            "lastColumn": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "externalStructureReferenceNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "table", "area", "firstColumn", "lastColumn"],
+          "properties": {
+            "type": { "const": "externalStructureReference" },
+            "workbookIndex": { "type": "integer" },
+            "table": { "type": "string" },
+            "area": { "$ref": "#/$defs/structuredArea" },
+            "firstColumn": { "type": ["string", "null"] },
+            "lastColumn": { "type": ["string", "null"] }
+          }
+        }
+      ]
+    },
+    "nameNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "type": { "const": "name" },
+            "name": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "sheetNameNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["sheet", "name"],
+          "properties": {
+            "type": { "const": "sheetName" },
+            "sheet": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "bangNameNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "type": { "const": "bangName" },
+            "name": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "externalNameNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "name"],
+          "properties": {
+            "type": { "const": "externalName" },
+            "workbookIndex": { "type": "integer" },
+            "name": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "externalSheetNameNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["workbookIndex", "sheet", "name"],
+          "properties": {
+            "type": { "const": "externalSheetName" },
+            "workbookIndex": { "type": "integer" },
+            "sheet": { "type": "string" },
+            "name": { "type": "string" }
+          }
+        }
+      ]
+    },
+    "binaryNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["operator", "left", "right"],
+          "properties": {
+            "type": { "const": "binary" },
+            "operator": {
+              "enum": [
+                "concat", "add", "subtract", "multiply", "divide", "power",
+                "greaterOrEqual", "lessOrEqual", "less", "greater",
+                "notEqual", "equal", "union", "intersection", "range"
+              ]
+            },
+            "left": { "$ref": "#/$defs/node" },
+            "right": { "$ref": "#/$defs/node" }
+          }
+        }
+      ]
+    },
+    "unaryNode": {
+      "allOf": [
+        { "$ref": "#/$defs/base" },
+        {
+          "type": "object",
+          "required": ["operator", "operand"],
+          "properties": {
+            "type": { "const": "unary" },
+            "operator": {
+              "enum": ["plus", "minus", "percent", "implicitIntersection", "spill"]
+            },
+            "operand": { "$ref": "#/$defs/node" }
+          }
+        }
+      ]
+    }
+  }
+}

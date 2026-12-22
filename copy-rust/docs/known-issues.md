@@ -121,3 +121,41 @@ serialization contract but no AST JSON -> AST deserialization. The CLI parses
 formulas, not AST JSON. The upstream Azure format (`type`, `content`,
 `children`) is not the same as this contract; it is a public JSON capability
 equivalent, not a byte-for-byte copy.
+
+**Update (phase 2):** this port now provides its own validated
+`json_to_ast` / `document_to_ast` for the stable contract. It is not an
+imitation of the upstream Azure converter; it validates dimensions, ranges,
+axes, node types and required fields and returns `ErrorCode::JsonError`.
+
+## 14. Deep AST utility limits
+
+Serialization, encoding, and `AstNode`/`JsonValue` release are iterative and
+verified on a 40,001-character flat formula. `AstNode::clone` and
+`AstNode::PartialEq` remain recursive Rust implementations; cloning or comparing
+a very deep tree can still exhaust the stack. Deep-tree consumers should use the
+iterative JSON/visitor paths or explicit traversal instead of `clone`/`==`.
+
+`parse_json` bounds JSON nesting at 512 by default. `json_to_ast` itself is
+recursive; the JSON depth limit keeps ordinary documents safe, but a caller can
+construct a deeper `JsonValue` programmatically and must account for that.
+
+## 15. Resource limits are opt-in
+
+The library defaults remain permissive (`max_input_len: None`,
+`max_tokens: None`, `max_array_cells: None`, `max_depth: 128`) to preserve
+existing formula compatibility. Services consuming untrusted input should use
+`ParseOptions::excel_safe()` or explicit limits. The CLI exposes `--safe` and
+`--max-*` flags.
+
+## 16. Git ignore inheritance
+
+The repository root `.gitignore` contains a bare `bin` rule inherited from the
+original C# project. The CLI source was therefore moved from `src/bin/` to
+`src/cli.rs` so it is tracked. The root `.gitignore` was not modified.
+
+## 17. Reference extraction scope
+
+`extract_references` reports literal syntax occurrences. It classifies defined
+names and `INDIRECT`/`OFFSET` arguments as dynamic, but it does not resolve names,
+resolve workbook indices, or evaluate table/`#This Row` semantics. That is
+intentional: the project remains a parser, not a workbook/dependency engine.

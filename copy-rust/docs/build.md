@@ -48,10 +48,37 @@ and CLI work offline.
 ## Cross-platform
 
 * Primary target: Linux x86_64
-* Also verified on macOS arm64 (this development environment)
-* Windows should work with the standard Cargo toolchain; no OS-specific code
+* Verified: Linux x86_64 under `rust:1.98-slim` (`--platform linux/amd64`),
+  complete build/test and packaged binary smoke test.
+* Verified: macOS arm64 (development environment), 102 tests.
+* Windows should work with the standard Cargo toolchain; no OS-specific code.
 * The CLI is a single native executable; it does not require Rust or .NET at
-  runtime once built
+  runtime once built.
+
+## Quality and packaging scripts
+
+```bash
+tools/quality.sh        # fmt check + tests + release build
+tools/verify_linux.sh   # Docker Linux x86_64 build, tests and smoke commands
+tools/package.sh        # deterministic source and Linux x86_64 runtime packages
+```
+
+`tools/package.sh` writes `dist/closedxml-parser-0.1.0-src.tar.gz`,
+`dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz` and `dist/SHA256SUMS`.
+`dist/` is intentionally not committed.
+
+## New CLI resource flags
+
+```bash
+closedxml-formula parse --formula 'SUM(A1:B2)' --safe
+closedxml-formula parse --formula 'SUM(A1:B2)' --max-input-len 8192 --max-tokens 4096
+closedxml-formula parse --formula 'SUM(A1:B2)' --max-depth 64 --max-array-cells 8192
+```
+
+`--safe` uses `ParseOptions::excel_safe()` (8192 bytes, 64 nesting levels,
+16384 tokens, 8192 array cells). The library defaults remain permissive for
+backward-compatible parsing of existing formulas; callers serving untrusted
+input should use explicit limits.
 
 ## Standalone copy verification
 

@@ -21,7 +21,8 @@ cargo test --offline
 
 * `cargo build --release --offline`: succeeded from a clean source copy with no
   `target/` directory.
-* `cargo test --offline`: all 77 integration tests passed:
+* `cargo test --offline`: all 102 integration tests passed on macOS arm64 and
+  Linux x86_64:
   * dataset tests: 3
   * JSON tests: 6
   * lexer tests: 10
@@ -29,10 +30,13 @@ cargo test --offline
   * parser tests: 10
   * pratt tests: 11
   * robustness tests: 7
+  * contract tests: 11
+  * reference extraction tests: 8
+  * safety tests: 10
   * visitor tests: 8
-  * CLI tests: 5
+  * CLI tests: 9
   * converter tests: 8
-  (The exact per-file output is in the run log; totals are 77.)
+  (The exact per-file output is in the run log; totals are 102.)
 * CLI smoke test: `SUM` (display of the function node).
 * `--version`: `closedxml-formula 0.1.0`.
 
@@ -42,6 +46,12 @@ No parent-directory files were needed. The fixture tests use
 ## Notes
 
 * `Cargo.lock` is included; no registry access is needed (no third-party crates).
+* Linux x86_64 was verified with Docker `rust:1.98-slim` and
+  `--platform linux/amd64`; the packaged binary is an ELF x86-64 PIE and was
+  executed successfully in the container.
+* Source package: `dist/closedxml-parser-0.1.0-src.tar.gz`; runtime package:
+  `dist/closedxml-parser-0.1.0-linux-x86_64.tar.gz`; both have SHA-256 sums in
+  `dist/SHA256SUMS`.
 * `tools/csharp-reference/` needs the upstream Fork sources and .NET, but it is
   not part of `cargo build`/`cargo test` and is not needed by the final product.
 * `data/upstream/` is provenance/generation input; the Rust build does not read
